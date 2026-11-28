@@ -1,9 +1,11 @@
 import { Schema, model, type Document } from 'mongoose';
 
+export type UserRole = 'client' | 'artist' | 'admin';
+
 export interface IUser extends Document {
   name: string;
   email: string;
-  role: 'client' | 'artist' | 'admin';
+  role: UserRole;
   passwordHash: string;
   birthDate?: Date;
   handle?: string;
@@ -17,7 +19,8 @@ const userSchema = new Schema<IUser>({
   name: { type: String, required: true, trim: true, maxlength: 50 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
   role: { type: String, enum: ['client', 'artist', 'admin'], default: 'client' },
-  passwordHash: { type: String, required: true },
+  // select: false → nunca se lee salvo que se pida con .select('+passwordHash')
+  passwordHash: { type: String, required: true, select: false },
   birthDate: { type: Date },
   handle: { type: String, trim: true, maxlength: 30, default: 'artfoliostudio' },
   artistTitle: { type: String, trim: true, maxlength: 80, default: 'Artista digital / concept artist' },

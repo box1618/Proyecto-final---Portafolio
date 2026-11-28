@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { parseAdultBirthDate } = require("../dist/utils/authValidation");
-const { createAuthToken, verifyAuthToken } = require("../dist/utils/auth.util");
+const { createAuthToken, verifyAuthToken } = require("../dist/utils/jwt.util");
 const { calculateCommissionQuote } = require("../dist/utils/commissionPricing");
 
 test("accepts a valid birth date when the user is at least 18", () => {

@@ -80,7 +80,7 @@
             <label for="password">Contraseña</label>
             <div class="input-wrapper">
               <i class="fa-solid fa-lock input-icon" aria-hidden="true"></i>
-              <input type="password" id="password" name="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" minlength="8" maxlength="128" required>
+              <input type="password" id="password" name="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" minlength="8" maxlength="128" pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,128}" title="Mínimo 8 caracteres, con una mayúscula, una minúscula y un número" required>
               <i class="fa-regular fa-eye toggle-password" aria-hidden="true"></i>
             </div>
           </div>
@@ -103,7 +103,7 @@
           </div>
           <div class="strength-labels">
             <span>Seguridad de la clave</span>
-            <span>Mínimo 8 caracteres</span>
+            <span>8+ caracteres, mayúscula, minúscula y número</span>
           </div>
         </div>
 

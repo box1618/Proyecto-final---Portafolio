@@ -1,15 +1,17 @@
-//archivo de rutas de usuario, define las rutas para el registro y el inicio de sesion de usuario
-
+// Rutas de perfil de usuario. El registro y el login están en auth.routes.ts
 import { Router } from 'express';
-import { registerUser, loginUser, getMyProfile, getPublicProfile, updateMyProfile } from '../controllers/user.controller';
-import { requireAuth, requireRole } from '../middleware/auth.middleware';
+import { UserController } from '../controllers/user.controller';
+import { AuthMiddleware } from '../middlewares/auth.middleware';
 
-const router = Router();
+export class UserRoutes {
+  static get router(): Router {
+    const router = Router();
+    const userController = new UserController();
 
-router.post('/register', registerUser);
-router.post('/login', loginUser);
-router.get('/me', requireAuth, getMyProfile);
-router.patch('/me', requireAuth, requireRole('artist', 'admin'), updateMyProfile);
-router.get('/:id', getPublicProfile);
+    router.get('/me', AuthMiddleware.requireAuth, userController.getMyProfile);
+    router.patch('/me', AuthMiddleware.requireAuth, AuthMiddleware.requireRole('artist', 'admin'), userController.updateMyProfile);
+    router.get('/:id', userController.getPublicProfile);
 
-export default router;
+    return router;
+  }
+}

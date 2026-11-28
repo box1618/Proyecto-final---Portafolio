@@ -5,7 +5,8 @@ const bcrypt = require("bcrypt");
 const express = require("express");
 const path = require("node:path");
 const mongoose = require("mongoose");
-const app = require("../dist/app").default;
+const { Server } = require("../dist/server");
+const { AppRoutes } = require("../dist/routes");
 const { UserModel } = require("../dist/models/User");
 const serverClosers = [];
 
@@ -37,7 +38,7 @@ async function start() {
   });
   process.env.ARTIST_USER_ID = artist.id;
 
-  const apiServer = app.listen(3000);
+  const apiServer = new Server({ port: 3000, routes: AppRoutes.router }).start();
   await listen(apiServer, "API E2E");
 
   const frontend = express();

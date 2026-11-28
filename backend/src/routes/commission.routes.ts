@@ -1,15 +1,17 @@
 import { Router } from 'express';
-import {
-  createCommission,
-  getCommissions,
-  updateCommissionStatus
-} from '../controllers/commission.controller';
-import { requireAuth, requireRole } from '../middleware/auth.middleware';
+import { CommissionController } from '../controllers/commission.controller';
+import { AuthMiddleware } from '../middlewares/auth.middleware';
 
-const router = Router();
+export class CommissionRoutes {
+  static get router(): Router {
+    const router = Router();
+    const commissionController = new CommissionController();
+    const { requireAuth, requireRole } = AuthMiddleware;
 
-router.get('/', requireAuth, getCommissions);
-router.post('/', requireAuth, requireRole('client'), createCommission);
-router.patch('/:id/status', requireAuth, requireRole('artist', 'admin'), updateCommissionStatus);
+    router.get('/', requireAuth, commissionController.getCommissions);
+    router.post('/', requireAuth, requireRole('client'), commissionController.createCommission);
+    router.patch('/:id/status', requireAuth, requireRole('artist', 'admin'), commissionController.updateCommissionStatus);
 
-export default router;
+    return router;
+  }
+}

@@ -111,7 +111,7 @@ npm run test:e2e
 
 `npm run test:all` ejecuta las pruebas de API y E2E. Si las URI no están definidas, las pruebas de integración se omiten; CI las configura automáticamente.
 
-Los endpoints son `POST /api/users/register`, `POST /api/users/login`, `POST /api/commissions` (requiere JWT de cliente), `GET /api/commissions` (devuelve las propias solicitudes del cliente, las asignadas al artista o todas para admin) y `PATCH /api/commissions/:id/status` (solo artista asignado o admin). GitHub Actions ejecuta compilación, auditoría de dependencias, pruebas de integración y el flujo E2E en cada push y pull request.
+Los endpoints son `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `GET`/`PATCH /api/v1/users/me`, `POST /api/v1/commissions` (requiere JWT de cliente), `GET /api/v1/commissions` (devuelve las propias solicitudes del cliente, las asignadas al artista o todas para admin) y `PATCH /api/v1/commissions/:id/status` (solo artista asignado o admin). GitHub Actions ejecuta compilación, auditoría de dependencias, pruebas de integración y el flujo E2E en cada push y pull request.
 
 ## Security & Environment
 * Las credenciales de base de datos, el secreto JWT y el artista asignado se manejan mediante variables de entorno; no subas `backend/src/.env` a Git.

@@ -1,27 +1,46 @@
-import dotenv from 'dotenv';
-import path from 'node:path';
-import app from './app';
-import { connectDB } from './conf/dbConnection';
+import express, { type Express, type Router } from 'express';
+import type { Server as HttpServer } from 'node:http';
+import cors from 'cors';
+import helmet from 'helmet';
+import { ErrorHandler } from './middlewares/errorHandler';
 
-dotenv.config({ path: path.resolve(__dirname, '../src/.env') });
+type ServerOptions = {
+  port: number;
+  routes: Router;
+  origin?: string | undefined;
+};
 
-const PORT = Number(process.env.PORT || 3000);
+export class Server {
+  private readonly port: number;
+  private readonly server: Express;
 
-async function startServer(): Promise<void> {
-  if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
-    throw new Error('PORT debe ser un número entre 1 y 65535');
+  constructor(options: ServerOptions) {
+    this.port = options.port;
+    this.server = express();
+
+    // middleware
+    this.server.use(helmet());
+    // Sin ALLOW_ORIGIN se permite cualquier origen (desarrollo); en producción debe configurarse
+    this.server.use(cors(options.origin ? { origin: options.origin.split(',').map(o => o.trim()) } : {}));
+    this.server.use(express.json({ limit: '10kb' }));
+
+    this.server.get('/api/health', (_req, res) => {
+      res.status(200).json({ status: 'ok' });
+    });
+    this.server.use('/api', options.routes);
+
+    this.server.use(ErrorHandler.notFound);
+    this.server.use(ErrorHandler.handle);
   }
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    throw new Error('JWT_SECRET debe tener al menos 32 caracteres');
+
+  // La app de Express sin escuchar en un puerto; la usan las pruebas
+  public get app(): Express {
+    return this.server;
   }
 
-  await connectDB();
-  app.listen(PORT, () => {
-    console.log(`Servidor corriendo en el puerto ${PORT}`);
-  });
+  public start(): HttpServer {
+    return this.server.listen(this.port, () => {
+      console.log(`Servidor corriendo en el puerto ${this.port}`);
+    });
+  }
 }
-
-void startServer().catch((error: unknown) => {
-  console.error('No se pudo iniciar el servidor:', error);
-  process.exitCode = 1;
-});

@@ -39,6 +39,7 @@ authForm.addEventListener("submit", async (event) => {
     const day = authForm.querySelector("#birth-day").value.padStart(2, "0");
     const month = authForm.querySelector("#birth-month").value;
     const year = authForm.querySelector("#birth-year").value;
+    payload.repeatPassword = confirmation;
     payload.name = authForm.querySelector("#username").value.trim();
     payload.birthDate = `${year}-${month}-${day}`;
   }
@@ -48,14 +49,15 @@ authForm.addEventListener("submit", async (event) => {
   showAuthStatus("Procesando…", false);
 
   try {
-    const response = await fetch(`${authApiBase}/users/${mode}`, {
+    const response = await fetch(`${authApiBase}/auth/${mode}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    const result = await response.json();
+    // Algunas respuestas de error (p. ej. de un proxy) pueden no ser JSON
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(result.error || result.mensaje || "No se pudo completar la solicitud.");
+      throw new Error(result.error || result.message || "No se pudo completar la solicitud.");
     }
 
     if (mode === "register") {
