@@ -2,9 +2,11 @@ const profileParams = new URLSearchParams(window.location.search);
 const profileId = profileParams.get("id");
 const editButton = document.getElementById("edit-profile-button");
 const manageServicesButton = document.getElementById("manage-services-button");
+const manageRequestsButton = document.getElementById("manage-requests-button");
 
 if (editButton) editButton.hidden = true;
 if (manageServicesButton) manageServicesButton.hidden = true;
+if (manageRequestsButton) manageRequestsButton.hidden = true;
 
 function updateProfileAvatar(name, avatarUrl) {
   const avatar = document.getElementById("profile-avatar");
@@ -67,6 +69,7 @@ async function loadProfile() {
   const canEdit = ownsProfile && (selfProfile.role === "admin" || selfProfile.role === "artist");
   if (editButton) editButton.hidden = !canEdit;
   if (manageServicesButton) manageServicesButton.hidden = !canEdit;
+  if (manageRequestsButton) manageRequestsButton.hidden = !canEdit;
 }
 
 loadProfile();

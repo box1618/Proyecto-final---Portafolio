@@ -100,7 +100,26 @@ export const getCommissions = async (_req: Request, res: Response) => {
     .sort({ requestedAt: -1 })
     .select('-__v')
     .lean();
-  return res.status(200).json({ commissions: commissions.map(toCommissionDto) });
+  const result = commissions.map(toCommissionDto);
+  if (role === 'client') {
+    return res.status(200).json({ commissions: result });
+  }
+
+  const clientIds = [...new Set(commissions.map((commission) => String(commission.clientId)))];
+  const clients = await UserModel.find({ _id: { $in: clientIds } })
+    .select('_id name email')
+    .lean();
+  const clientsById = new Map(clients.map((client) => [
+    String(client._id),
+    { id: String(client._id), name: client.name, email: client.email }
+  ]));
+
+  return res.status(200).json({
+    commissions: result.map((commission) => ({
+      ...commission,
+      client: clientsById.get(String(commission.clientId)) ?? null
+    }))
+  });
 };
 
 const commissionStatuses: ICommission['status'][] = [

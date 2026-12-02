@@ -1,0 +1,71 @@
+.commission-brief {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.commission-actions {
+  display: grid;
+  min-width: 160px;
+  gap: 7px;
+}
+
+.commission-actions label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.status-select {
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #1a1a23;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+.status-button {
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--accent);
+  color: white;
+  font: 650 11px/1.2 Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.status-button:hover {
+  background: #6354db;
+}
+
+.status-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.commission-message {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.commission-message.error {
+  color: #ff9a9a;
+}
+
+.commission-message.success {
+  color: var(--green);
+}
+
+@media (max-width: 640px) {
+  .commission-actions {
+    min-width: 0;
+  }
+}

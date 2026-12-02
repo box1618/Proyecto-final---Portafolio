@@ -389,7 +389,10 @@ test("commission routes enforce roles and scope records to their owners", { skip
     headers: { Authorization: `Bearer ${artistToken}` }
   });
   assert.equal(artistList.status, 200);
-  assert.equal((await artistList.json()).commissions.length, 1);
+  const artistCommissions = (await artistList.json()).commissions;
+  assert.equal(artistCommissions.length, 1);
+  assert.equal(artistCommissions[0].client.name, "Integration Client");
+  assert.equal(artistCommissions[0].client.email, "integration-client@example.test");
 
   const updated = await fetch(`${baseUrl}/api/commissions/${created.id}/status`, {
     method: "PATCH",

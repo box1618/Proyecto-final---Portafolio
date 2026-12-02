@@ -4,6 +4,7 @@ test("edit controls are hidden for visitors", async ({ page }) => {
   await page.goto("/index.html");
   await expect(page.locator("#edit-profile-button")).toBeHidden();
   await expect(page.locator("#manage-services-button")).toBeHidden();
+  await expect(page.locator("#manage-requests-button")).toBeHidden();
 });
 
 test("admin signs in to the artist storefront instead of the client dashboard", async ({ page }) => {
@@ -31,6 +32,7 @@ test("artist can create a service that is published in the public catalog", asyn
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
   await expect(page).toHaveURL(/index\.html$/);
   await expect(page.locator("#manage-services-button")).toBeVisible();
+  await expect(page.locator("#manage-requests-button")).toBeVisible();
   await page.locator("#manage-services-button").click();
   await expect(page).toHaveURL(/manage-services\.html$/);
   await expect(page.locator(".service-item")).toContainText("E2E Starter Service");
@@ -109,4 +111,25 @@ test("client registers, signs in, and submits a commission", async ({ page }) =>
   await expect(page.locator(".order-card")).toHaveCount(1);
   await expect(page.locator(".order-card")).toContainText("E2E Starter Service");
   await expect(page.locator(".order-card")).toContainText("Pendiente");
+});
+
+test("artist reviews a commission and updates its status", async ({ page }) => {
+  await page.goto("/pages/login.html");
+  await page.locator("#email").fill("e2e-artist@example.test");
+  await page.locator("#password").fill("e2e-artist-password");
+  await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
+  await expect(page).toHaveURL(/index\.html$/);
+
+  await page.locator("#manage-requests-button").click();
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+
+  const card = page.locator(".order-card").filter({ hasText: "E2E Starter Service" });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Cliente: E2E Client");
+  await expect(card).toContainText("Pendiente");
+
+  await card.locator(".status-select").selectOption("accepted");
+  await card.getByRole("button", { name: "Guardar estado" }).click();
+  await expect(page.locator("#commissions-status")).toHaveText("Estado actualizado.");
+  await expect(page.locator(".order-card").filter({ hasText: "E2E Starter Service" })).toContainText("Aceptada");
 });
