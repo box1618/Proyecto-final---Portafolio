@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const app = require("../dist/app").default;
 const { UserModel } = require("../dist/models/User");
 const { ArtworkModel } = require("../dist/models/Artwork");
+const { ServiceListingModel } = require("../dist/models/ServiceListing");
 const { createAuthToken } = require("../dist/utils/auth.util");
 
 const testJwtSecret = "integration-test-secret-with-at-least-32-characters";
@@ -333,17 +334,33 @@ test("artist username updates are persisted in MongoDB", { skip: !process.env.TE
 });
 
 test("commission routes enforce roles and scope records to their owners", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const listing = await ServiceListingModel.create({
+    slug: "integration-role-test",
+    category: "Test",
+    title: "Role test service",
+    description: "Service used to test commission permissions.",
+    rules: [],
+    images: [],
+    packages: [{
+      name: "Basic",
+      description: "Basic package",
+      price: 100,
+      deliveryDays: 5,
+      included: "One deliverable"
+    }],
+    active: true,
+    displayOrder: 0
+  });
+
   const createdResponse = await postJson("/api/commissions", {
-    title: "Test commission",
-    description: "Test brief",
-    service: "concept",
-    tier: "1",
-    licenses: ["commercial"],
-    price: 1
+    listingId: String(listing._id),
+    packageId: String(listing.packages[0]._id),
+    description: "Test brief"
   }, clientToken);
+
   assert.equal(createdResponse.status, 201);
   const created = (await createdResponse.json()).commission;
-  assert.equal(created.budget, 360);
+  assert.equal(created.budget, 100);
   assert.equal(created.status, "pending");
 
   const clientList = await fetch(`${baseUrl}/api/commissions`, {

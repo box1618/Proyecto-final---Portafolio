@@ -95,39 +95,18 @@ test("client registers, signs in, and submits a commission", async ({ page }) =>
     "src",
     "https://res.cloudinary.com/example/image/upload/artfolio/avatars/e2e-artist.png"
   );
-  await page.goto("/pages/portal.html?service=concept&tier=1&price=1");
-  await expect(page.locator("[data-total]")).toHaveText("$240.00 USD");
-  await expect(page.locator("#artist-name")).toHaveText("E2E Artist");
-  await expect(page.locator("#artist-avatar img")).toHaveAttribute(
-    "src",
-    "https://res.cloudinary.com/example/image/upload/artfolio/avatars/e2e-artist.png"
-  );
-  await expect(page.locator("#request-message-label")).toHaveText("Mensaje para E2E Artist");
-
-  await page.goto("/index.html");
   await expect(page.locator("#edit-profile-button")).toBeHidden();
   await expect(page.locator("#manage-services-button")).toBeHidden();
 
-  await page.goto("/pages/portal.html?service=concept&tier=1");
-  await page.locator("#request-message").fill("Prueba E2E del brief de la comisión.");
-  await page.locator('input[name="terms"]').check();
-  await page.getByRole("button", { name: /Aceptar términos e iniciar solicitud/ }).click();
-  await expect(page.locator("#request-status"))
-    .toContainText("Solicitud enviada correctamente");
-
-  await page.goto("/pages/client-dashboard.html");
-  await expect(page.locator(".order-card")).toHaveCount(1);
-  await expect(page.locator(".order-card")).toContainText("Concept art cinematográfico");
-  await expect(page.locator(".order-card")).toContainText("Pendiente");
-
   await page.goto("/pages/service.html?slug=e2e-starter-service");
+  await expect(page.locator("#service-title")).toHaveText("E2E Starter Service");
+  await expect(page.locator("#selected-package")).toContainText("$40.00 USD");
   await page.locator("#commission-message").fill("Solicito este paquete de prueba.");
   await page.getByRole("button", { name: /Solicitar comisión/ }).click();
   await expect(page.locator("#request-status")).toContainText("$40.00 USD");
 
   await page.goto("/pages/client-dashboard.html");
-  await expect(page.locator(".order-card")).toHaveCount(2);
-  const starterOrder = page.locator(".order-card").filter({ hasText: "E2E Starter Service" });
-  await expect(starterOrder).toHaveCount(1);
-  await expect(starterOrder).toContainText("$40.00 USD");
+  await expect(page.locator(".order-card")).toHaveCount(1);
+  await expect(page.locator(".order-card")).toContainText("E2E Starter Service");
+  await expect(page.locator(".order-card")).toContainText("Pendiente");
 });
