@@ -42,17 +42,6 @@ function toggleClientProfile(forceOpen) {
   clientProfileStatus.hidden = true;
 }
 
-function statusLabel(status) {
-  const labels = {
-    pending: "Pendiente",
-    accepted: "Aceptada",
-    in_progress: "En progreso",
-    completed: "Completada",
-    rejected: "Rechazada"
-  };
-  return labels[status] || "Estado no disponible";
-}
-
 function serviceLabel(service) {
   const labels = { concept: "Concept Art", "3d": "Dibujo renderizado", animation: "Animación 2D" };
   return labels[service] || "Comisión";
@@ -92,7 +81,7 @@ function renderOrders() {
     title.textContent = commission.title || "Comisión sin título";
     const badge = document.createElement("span");
     badge.className = `status-badge${commission.status === "completed" ? " completed" : ""}${commission.status === "rejected" ? " rejected" : ""}`;
-    badge.textContent = statusLabel(commission.status);
+    badge.textContent = Artfolio.statusLabel(commission.status);
     topline.append(title, badge);
 
     const meta = document.createElement("div");
