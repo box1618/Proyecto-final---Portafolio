@@ -46,7 +46,7 @@ test("artist can create a service that is published in the public catalog", asyn
   await page.locator('[data-package-field="deliveryDays"]').fill("5");
   await page.locator('[data-package-field="included"]').fill("Una entrega");
   await page.getByRole("button", { name: "Guardar servicio" }).click();
-  await expect(page.locator(".service-item")).toContainText("Servicio creado desde el panel");
+  await expect(page.locator(".service-item").filter({hasText: "Servicio creado desde el panel" })).toBeVisible();
 
   await page.goto("/index.html");
   await expect(page.locator("#commission-list")).toContainText("Servicio creado desde el panel");
@@ -127,5 +127,7 @@ test("client registers, signs in, and submits a commission", async ({ page }) =>
 
   await page.goto("/pages/client-dashboard.html");
   await expect(page.locator(".order-card")).toHaveCount(2);
-  await expect(page.locator(".order-card")).toContainText("E2E Starter Service");
+  const starterOrder = page.locator(".order-card").filter({ hasText: "E2E Starter Service" });
+  await expect(starterOrder).toHaveCount(1);
+  await expect(starterOrder).toContainText("$40.00 USD");
 });
