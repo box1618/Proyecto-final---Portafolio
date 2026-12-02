@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import { v2 as cloudinary } from 'cloudinary';
+import { getCloudinaryConfig } from '../conf/env';
+import { HttpError } from '../utils/httpError';
 
 function uploadImage(buffer: Buffer): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -22,19 +24,17 @@ function uploadImage(buffer: Buffer): Promise<string> {
 }
 
 export const uploadServiceImages = async (req: Request, res: Response) => {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
-  if (!cloudName || !apiKey || !apiSecret) {
+  const cloudinaryConfig = getCloudinaryConfig();
+  if (!cloudinaryConfig) {
     return res.status(503).json({
       error: 'La subida de imágenes requiere CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.'
     });
   }
 
   cloudinary.config({
-    cloud_name: cloudName,
-    api_key: apiKey,
-    api_secret: apiSecret
+    cloud_name: cloudinaryConfig.cloudName,
+    api_key: cloudinaryConfig.apiKey,
+    api_secret: cloudinaryConfig.apiSecret
   });
 
   const files = req.files;
@@ -45,8 +45,7 @@ export const uploadServiceImages = async (req: Request, res: Response) => {
   try {
     const images = await Promise.all(files.map((file) => uploadImage(file.buffer)));
     return res.status(201).json({ images });
-  } catch (error) {
-    console.error('Error al subir imágenes de servicio a Cloudinary:', error);
-    return res.status(502).json({ error: 'No se pudieron subir las imágenes a Cloudinary.' });
+  } catch {
+    throw new HttpError(502, 'No se pudieron subir las imágenes a Cloudinary.');
   }
 };

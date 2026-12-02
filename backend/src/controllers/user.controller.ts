@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import type { HydratedDocument } from 'mongoose';
+import { getArtistUserId, getBcryptSaltRounds } from '../conf/env';
 import { UserModel, type IUser } from '../models/User';
 import { createAuthToken } from '../utils/auth.util';
 import { isValidEmail, parseAdultBirthDate } from '../utils/authValidation';
@@ -65,18 +66,13 @@ function publicProfile(profile: NonNullable<Awaited<ReturnType<typeof profileUse
 }
 
 export const getMyProfile = async (_req: Request, res: Response) => {
-  try {
-    const user = await UserModel.findById(res.locals.userId);
-    if (!user) return res.status(404).json({ error: 'No se encontró el perfil.' });
-    return res.status(200).json({ user: profileUser(user) });
-  } catch (error) {
-    console.error('Error al obtener el perfil:', error);
-    return res.status(500).json({ error: 'No se pudo obtener el perfil.' });
-  }
+  const user = await UserModel.findById(res.locals.userId);
+  if (!user) return res.status(404).json({ error: 'No se encontró el perfil.' });
+  return res.status(200).json({ user: profileUser(user) });
 };
 
 export const getConfiguredArtistProfile = async (_req: Request, res: Response) => {
-  const artistId = process.env.ARTIST_USER_ID;
+  const artistId = getArtistUserId();
   if (!artistId) {
     return res.status(503).json({ error: 'El artista todavía no está configurado.' });
   }
@@ -89,11 +85,10 @@ export const getConfiguredArtistProfile = async (_req: Request, res: Response) =
 
     return res.status(200).json({ user: publicProfile(profileUser(user)) });
   } catch (error) {
-    if (error && typeof error === 'object' && 'name' in error && error.name === 'CastError') {
+    if (isCastError(error)) {
       return res.status(503).json({ error: 'La configuración del perfil del artista no es válida.' });
     }
-    console.error('Error al obtener el perfil del artista:', error);
-    return res.status(500).json({ error: 'No se pudo obtener el perfil del artista.' });
+    throw error;
   }
 };
 
@@ -106,11 +101,10 @@ export const getPublicProfile = async (req: Request, res: Response) => {
       user: publicProfile(profile)
     });
   } catch (error) {
-    if (error && typeof error === 'object' && 'name' in error && error.name === 'CastError') {
+    if (isCastError(error)) {
       return res.status(404).json({ error: 'No se encontró el perfil.' });
     }
-    console.error('Error al obtener el perfil público:', error);
-    return res.status(500).json({ error: 'No se pudo obtener el perfil.' });
+    throw error;
   }
 };
 
@@ -147,22 +141,17 @@ export const updateMyProfile = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'El tiempo de respuesta debe tener máximo 100 caracteres.' });
   }
 
-  try {
-    const user = await UserModel.findById(res.locals.userId);
-    if (!user) return res.status(404).json({ error: 'No se encontró el perfil.' });
+  const user = await UserModel.findById(res.locals.userId);
+  if (!user) return res.status(404).json({ error: 'No se encontró el perfil.' });
 
-    if (name !== undefined) user.name = name;
-    if (handle !== undefined) user.handle = handle;
-    if (artistTitle !== undefined) user.artistTitle = artistTitle;
-    if (bio !== undefined) user.bio = bio;
-    if (responseTime !== undefined) user.responseTime = responseTime;
-    await user.save();
+  if (name !== undefined) user.name = name;
+  if (handle !== undefined) user.handle = handle;
+  if (artistTitle !== undefined) user.artistTitle = artistTitle;
+  if (bio !== undefined) user.bio = bio;
+  if (responseTime !== undefined) user.responseTime = responseTime;
+  await user.save();
 
-    return res.status(200).json({ mensaje: 'Perfil actualizado.', user: profileUser(user) });
-  } catch (error) {
-    console.error('Error al actualizar el perfil:', error);
-    return res.status(500).json({ error: 'No se pudo actualizar el perfil.' });
-  }
+  return res.status(200).json({ mensaje: 'Perfil actualizado.', user: profileUser(user) });
 };
 
 export const registerUser = async (req: Request, res: Response) => {
@@ -196,11 +185,7 @@ export const registerUser = async (req: Request, res: Response) => {
       return res.status(409).json({ error: 'El correo electrónico ya está registrado.' });
     }
 
-    const configuredRounds = Number(process.env.BCRYPT_SALT_ROUNDS || 10);
-    const saltRounds = Number.isInteger(configuredRounds) && configuredRounds >= 10 && configuredRounds <= 15
-      ? configuredRounds
-      : 10;
-    const passwordHash = await bcrypt.hash(password, saltRounds);
+    const passwordHash = await bcrypt.hash(password, getBcryptSaltRounds());
     const user = await UserModel.create({ name, email, passwordHash, birthDate, role: 'client' });
 
     return res.status(201).json({
@@ -212,8 +197,7 @@ export const registerUser = async (req: Request, res: Response) => {
     if (isDuplicateKeyError(error)) {
       return res.status(409).json({ error: 'El correo electrónico ya está registrado.' });
     }
-    console.error('Error al registrar usuario:', error);
-    return res.status(500).json({ error: 'Error en el servidor al registrar el usuario.' });
+    throw error;
   }
 };
 
@@ -230,21 +214,16 @@ export const loginUser = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Ingresa un correo y contraseña válidos.' });
   }
 
-  try {
-    const user = await UserModel.findOne({ email });
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
-    }
-
-    return res.status(200).json({
-      mensaje: 'Inicio de sesión exitoso.',
-      user: publicUser(user),
-      token: createAuthToken(user.id)
-    });
-  } catch (error) {
-    console.error('Error al iniciar sesión:', error);
-    return res.status(500).json({ error: 'Error en el servidor al iniciar sesión.' });
+  const user = await UserModel.findOne({ email });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
   }
+
+  return res.status(200).json({
+    mensaje: 'Inicio de sesión exitoso.',
+    user: publicUser(user),
+    token: createAuthToken(user.id)
+  });
 };
 
 function isDuplicateKeyError(error: unknown): boolean {
@@ -254,4 +233,8 @@ function isDuplicateKeyError(error: unknown): boolean {
     'code' in error &&
     error.code === 11000
   );
+}
+
+function isCastError(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && 'name' in error && error.name === 'CastError');
 }

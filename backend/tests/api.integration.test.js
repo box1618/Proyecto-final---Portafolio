@@ -4,7 +4,7 @@ const bcrypt = require("bcrypt");
 const mongoose = require("mongoose");
 const app = require("../dist/app").default;
 const { UserModel } = require("../dist/models/User");
-const { ArtworkModel } = require("../dist/models/Artwork");
+const { ServiceListingModel } = require("../dist/models/ServiceListing");
 const { createAuthToken } = require("../dist/utils/auth.util");
 
 const testJwtSecret = "integration-test-secret-with-at-least-32-characters";
@@ -68,6 +68,22 @@ test("health endpoint reports the API as available", async () => {
   const response = await fetch(`${baseUrl}/api/health`);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: "ok" });
+});
+
+test("unknown API routes return a JSON 404", async () => {
+  const response = await fetch(`${baseUrl}/api/does-not-exist`);
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "Recurso no encontrado." });
+});
+
+test("malformed JSON bodies return a JSON 400", async () => {
+  const response = await fetch(`${baseUrl}/api/users/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{"
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "El cuerpo de la petición no es un JSON válido." });
 });
 
 test("commission creation rejects anonymous requests", async () => {
@@ -163,23 +179,6 @@ test("artist public profile includes its saved banner URL", { skip: !process.env
   const response = await fetch(`${baseUrl}/api/users/${artist.id}`);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).user.bannerUrl, bannerUrl);
-});
-
-test("artwork endpoint returns legacy Cloudinary images without a category", { skip: !process.env.TEST_MONGO_URI }, async () => {
-  const imageUrl = "https://res.cloudinary.com/example/image/upload/artfolio/test.png";
-  await ArtworkModel.collection.insertOne({
-    title: "Rendered artwork",
-    artistId: "test-artist",
-    description: "Test image",
-    imageUrl,
-    createdAt: new Date()
-  });
-
-  const response = await fetch(`${baseUrl}/api/artworks?category=art`);
-  assert.equal(response.status, 200);
-  const result = await response.json();
-  assert.equal(result.artworks.length, 1);
-  assert.equal(result.artworks[0].imageUrl, imageUrl);
 });
 
 test("registration validates age and never accepts a requested role", { skip: !process.env.TEST_MONGO_URI }, async () => {
@@ -291,12 +290,16 @@ test("artists can create and edit service listings while clients cannot", { skip
   const createResponse = await postJson("/api/services", listing, artistToken);
   assert.equal(createResponse.status, 201);
   serviceListing = (await createResponse.json()).service;
+  assert.equal(typeof serviceListing.id, "string");
+  assert.equal(serviceListing._id, undefined);
+  assert.equal(typeof serviceListing.packages[0].id, "string");
+  assert.equal(serviceListing.packages[0]._id, undefined);
 
   const publicResponse = await fetch(`${baseUrl}/api/services/${listing.slug}`);
   assert.equal(publicResponse.status, 200);
   assert.equal((await publicResponse.json()).service.packages[0].price, 85);
 
-  const updateResponse = await fetch(`${baseUrl}/api/services/${serviceListing._id}`, {
+  const updateResponse = await fetch(`${baseUrl}/api/services/${serviceListing.id}`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -333,24 +336,43 @@ test("artist username updates are persisted in MongoDB", { skip: !process.env.TE
 });
 
 test("commission routes enforce roles and scope records to their owners", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const listing = await ServiceListingModel.create({
+    slug: "integration-role-test",
+    category: "Test",
+    title: "Role test service",
+    description: "Service used to test commission permissions.",
+    rules: [],
+    images: [],
+    packages: [{
+      name: "Basic",
+      description: "Basic package",
+      price: 100,
+      deliveryDays: 5,
+      included: "One deliverable"
+    }],
+    active: true,
+    displayOrder: 0
+  });
+
   const createdResponse = await postJson("/api/commissions", {
-    title: "Test commission",
-    description: "Test brief",
-    service: "concept",
-    tier: "1",
-    licenses: ["commercial"],
-    price: 1
+    listingId: String(listing._id),
+    packageId: String(listing.packages[0]._id),
+    description: "Test brief"
   }, clientToken);
+
   assert.equal(createdResponse.status, 201);
   const created = (await createdResponse.json()).commission;
-  assert.equal(created.budget, 360);
+  assert.equal(created.budget, 100);
   assert.equal(created.status, "pending");
 
   const clientList = await fetch(`${baseUrl}/api/commissions`, {
     headers: { Authorization: `Bearer ${clientToken}` }
   });
   assert.equal(clientList.status, 200);
-  assert.equal((await clientList.json()).commissions.length, 1);
+  const clientCommissions = (await clientList.json()).commissions;
+  assert.equal(clientCommissions.length, 1);
+  assert.equal(typeof clientCommissions[0].id, "string");
+  assert.equal(clientCommissions[0]._id, undefined);
 
   const forbiddenUpdate = await fetch(`${baseUrl}/api/commissions/${created.id}/status`, {
     method: "PATCH",
@@ -367,7 +389,10 @@ test("commission routes enforce roles and scope records to their owners", { skip
     headers: { Authorization: `Bearer ${artistToken}` }
   });
   assert.equal(artistList.status, 200);
-  assert.equal((await artistList.json()).commissions.length, 1);
+  const artistCommissions = (await artistList.json()).commissions;
+  assert.equal(artistCommissions.length, 1);
+  assert.equal(artistCommissions[0].client.name, "Integration Client");
+  assert.equal(artistCommissions[0].client.email, "integration-client@example.test");
 
   const updated = await fetch(`${baseUrl}/api/commissions/${created.id}/status`, {
     method: "PATCH",
@@ -382,9 +407,9 @@ test("commission routes enforce roles and scope records to their owners", { skip
 });
 
 test("catalog commission uses the stored package price instead of a client price", { skip: !process.env.TEST_MONGO_URI }, async () => {
-  const packageId = serviceListing.packages[0]._id;
+  const packageId = serviceListing.packages[0].id;
   const response = await postJson("/api/commissions", {
-    listingId: serviceListing._id,
+    listingId: serviceListing.id,
     packageId,
     description: "Please create a custom portrait.",
     price: 1

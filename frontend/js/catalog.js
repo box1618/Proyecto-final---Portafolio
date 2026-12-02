@@ -1,4 +1,3 @@
-const catalogApiBase = window.ARTFOLIO_CONFIG.apiBaseUrl.replace(/\/$/, "");
 const catalogList = document.querySelector("#commission-list");
 const catalogStatus = document.querySelector("#catalog-status");
 const categoryNav = document.querySelector("#category-nav");
@@ -24,14 +23,14 @@ function createServiceCard(service) {
   card.className = "commission-card";
   card.href = `pages/service.html?slug=${encodeURIComponent(service.slug)}`;
 
-  const artwork = makeElement("div", "commission-art");
-  artwork.setAttribute("aria-hidden", "true");
+  const art = makeElement("div", "commission-art");
+  art.setAttribute("aria-hidden", "true");
   if (service.images[0]) {
     const image = document.createElement("img");
     image.src = service.images[0];
     image.alt = "";
     image.loading = "lazy";
-    artwork.append(image);
+    art.append(image);
   }
 
   const info = makeElement("div", "commission-info");
@@ -59,7 +58,7 @@ function createServiceCard(service) {
   arrow.setAttribute("aria-hidden", "true");
   linkLabel.append(arrow);
   info.append(linkLabel);
-  card.append(artwork, info);
+  card.append(art, info);
   return card;
 }
 
@@ -97,13 +96,10 @@ function renderCatalog(services) {
 
 async function loadCatalog() {
   try {
-    const response = await fetch(`${catalogApiBase}/services`);
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudieron cargar las comisiones.");
+    const result = await Artfolio.request("/services");
     if (!Array.isArray(result.services)) throw new Error("La respuesta del catálogo no es válida.");
     renderCatalog(result.services);
   } catch (error) {
-    console.error("No se pudo cargar el catálogo de comisiones:", error);
     catalogStatus.hidden = false;
     catalogStatus.textContent = error instanceof Error ? error.message : "No se pudieron cargar las comisiones.";
   }

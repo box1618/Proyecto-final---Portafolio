@@ -1,9 +1,8 @@
-import dotenv from 'dotenv';
-import path from 'node:path';
 import { connectDB } from '../conf/dbConnection';
+import { loadEnv } from '../conf/env';
 import { ServiceListingModel } from '../models/ServiceListing';
 
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+loadEnv();
 
 const initialServices = [
   {

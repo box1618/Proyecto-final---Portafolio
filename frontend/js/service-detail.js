@@ -1,4 +1,3 @@
-const detailApiBase = window.ARTFOLIO_CONFIG.apiBaseUrl.replace(/\/$/, "");
 const detailSlug = new URLSearchParams(window.location.search).get("slug");
 const detailStatus = document.querySelector("#service-status");
 const detailContent = document.querySelector("#service-content");
@@ -8,30 +7,10 @@ const requestButton = document.querySelector("#submit-commission");
 let currentService = null;
 let selectedPackage = null;
 
-function showServiceStatus(message, isError) {
-  detailStatus.hidden = false;
-  detailStatus.textContent = message;
-  detailStatus.classList.toggle("error", isError);
-}
-
-function showRequestStatus(message, isError) {
-  requestStatus.hidden = false;
-  requestStatus.textContent = message;
-  requestStatus.classList.toggle("error", isError);
-}
-
-function getServiceToken() {
-  return sessionStorage.getItem("artfolioToken") || localStorage.getItem("artfolioToken");
-}
-
-function formatPrice(price) {
-  return `$${Number(price).toFixed(2)} USD`;
-}
-
 function selectPackage(packageData) {
   selectedPackage = packageData;
   packageOptions.querySelectorAll(".package-choice").forEach((button) => {
-    const active = button.dataset.packageId === packageData._id;
+    const active = button.dataset.packageId === packageData.id;
     button.classList.toggle("selected", active);
     button.setAttribute("aria-pressed", String(active));
   });
@@ -43,7 +22,7 @@ function selectPackage(packageData) {
   const label = document.createElement("span");
   label.textContent = packageData.name;
   const price = document.createElement("strong");
-  price.textContent = formatPrice(packageData.price);
+  price.textContent = Artfolio.formatPrice(packageData.price);
   priceRow.append(label, price);
   const details = document.createElement("div");
   details.className = "package-details";
@@ -108,14 +87,14 @@ function renderService(service) {
     const button = document.createElement("button");
     button.className = "package-choice";
     button.type = "button";
-    button.dataset.packageId = packageData._id;
+    button.dataset.packageId = packageData.id;
     button.setAttribute("aria-pressed", "false");
     const main = document.createElement("div");
     main.className = "package-choice-main";
     const name = document.createElement("span");
     name.textContent = packageData.name;
     const price = document.createElement("span");
-    price.textContent = formatPrice(packageData.price);
+    price.textContent = Artfolio.formatPrice(packageData.price);
     main.append(name, price);
     const description = document.createElement("p");
     description.textContent = packageData.description;
@@ -131,19 +110,21 @@ function renderService(service) {
 
 async function loadService() {
   if (!detailSlug) {
-    showServiceStatus("No se indicó qué servicio consultar.", true);
+    Artfolio.showStatus(detailStatus, "No se indicó qué servicio consultar.", "error");
     return;
   }
   try {
-    const response = await fetch(`${detailApiBase}/services/${encodeURIComponent(detailSlug)}`);
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudo cargar el servicio.");
+    const result = await Artfolio.request(`/services/${encodeURIComponent(detailSlug)}`);
     if (!result.service || !Array.isArray(result.service.packages) || !result.service.packages.length) {
       throw new Error("Los datos del servicio están incompletos.");
     }
     renderService(result.service);
   } catch (error) {
-    showServiceStatus(error instanceof Error ? error.message : "No se pudo cargar el servicio.", true);
+    Artfolio.showStatus(
+      detailStatus,
+      error instanceof Error ? error.message : "No se pudo cargar el servicio.",
+      "error"
+    );
   }
 }
 
@@ -152,42 +133,41 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
   const form = event.currentTarget;
   if (!form.reportValidity() || !currentService || !selectedPackage) return;
 
-  const token = getServiceToken();
-  if (!token) {
+  if (!Artfolio.getToken()) {
     const returnTo = `service.html?slug=${encodeURIComponent(currentService.slug)}`;
     window.location.assign(`login.html?returnTo=${encodeURIComponent(returnTo)}`);
     return;
   }
 
   requestButton.disabled = true;
-  showRequestStatus("Enviando solicitud...", false);
+  Artfolio.showStatus(requestStatus, "Enviando solicitud...", "");
   try {
-    const response = await fetch(`${detailApiBase}/commissions`, {
+    const result = await Artfolio.request("/commissions", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        listingId: currentService._id,
-        packageId: selectedPackage._id,
+      body: {
+        listingId: currentService.id,
+        packageId: selectedPackage.id,
         description: document.querySelector("#commission-message").value.trim()
-      })
+      }
     });
-    const result = await response.json();
-    if (response.status === 401) {
-      localStorage.removeItem("artfolioToken");
-      sessionStorage.removeItem("artfolioToken");
-      const returnTo = `service.html?slug=${encodeURIComponent(currentService.slug)}`;
-      window.location.replace(`login.html?returnTo=${encodeURIComponent(returnTo)}`);
-      return;
-    }
-    if (!response.ok) throw new Error(result.error || "No se pudo crear la solicitud.");
-    showRequestStatus(`Solicitud enviada. Presupuesto: ${formatPrice(result.commission.budget)}.`, false);
+    Artfolio.showStatus(
+      requestStatus,
+      `Solicitud enviada. Presupuesto: ${Artfolio.formatPrice(result.commission.budget)}.`,
+      "success"
+    );
     form.reset();
     requestButton.disabled = true;
   } catch (error) {
-    showRequestStatus(error instanceof Error ? error.message : "No se pudo enviar la solicitud.", true);
+    if (error && error.status === 401) {
+      const returnTo = `service.html?slug=${encodeURIComponent(currentService.slug)}`;
+      Artfolio.goToLogin(returnTo);
+      return;
+    }
+    Artfolio.showStatus(
+      requestStatus,
+      error instanceof Error ? error.message : "No se pudo enviar la solicitud.",
+      "error"
+    );
     requestButton.disabled = false;
   }
 });

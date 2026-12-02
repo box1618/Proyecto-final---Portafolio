@@ -12,20 +12,15 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
     return;
   }
 
-  try {
-    const user = await UserModel.findById(userId).select('_id role');
-    if (!user) {
-      res.status(401).json({ error: 'La cuenta asociada a esta sesión ya no existe.' });
-      return;
-    }
-
-    res.locals.userId = user.id;
-    res.locals.userRole = user.role;
-    next();
-  } catch (error) {
-    console.error('Error al validar la sesión:', error);
-    res.status(500).json({ error: 'No se pudo validar la sesión.' });
+  const user = await UserModel.findById(userId).select('_id role');
+  if (!user) {
+    res.status(401).json({ error: 'La cuenta asociada a esta sesión ya no existe.' });
+    return;
   }
+
+  res.locals.userId = user.id;
+  res.locals.userRole = user.role;
+  next();
 };
 
 export function requireRole(...roles: Array<'client' | 'artist' | 'admin'>): RequestHandler {
