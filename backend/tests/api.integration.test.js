@@ -70,6 +70,22 @@ test("health endpoint reports the API as available", async () => {
   assert.deepEqual(await response.json(), { status: "ok" });
 });
 
+test("unknown API routes return a JSON 404", async () => {
+  const response = await fetch(`${baseUrl}/api/does-not-exist`);
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "Recurso no encontrado." });
+});
+
+test("malformed JSON bodies return a JSON 400", async () => {
+  const response = await fetch(`${baseUrl}/api/users/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{"
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "El cuerpo de la petición no es un JSON válido." });
+});
+
 test("commission creation rejects anonymous requests", async () => {
   const response = await postJson("/api/commissions", {
     title: "Test commission",

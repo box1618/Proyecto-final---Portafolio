@@ -1,9 +1,8 @@
-import dotenv from 'dotenv';
-import path from 'node:path';
 import { connectDB } from '../conf/dbConnection';
+import { loadEnv } from '../conf/env';
 import { UserModel } from '../models/User';
 
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+loadEnv();
 
 async function cleanupClientProfileFields(): Promise<void> {
   await connectDB();

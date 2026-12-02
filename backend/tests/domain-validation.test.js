@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { parseAdultBirthDate } = require("../dist/utils/authValidation");
 const { createAuthToken, verifyAuthToken } = require("../dist/utils/auth.util");
+const { getBcryptSaltRounds, getPort } = require("../dist/conf/env");
 const { validateServiceListingInput } = require("../dist/utils/serviceListingValidation");
 const { UserModel } = require("../dist/models/User");
 
@@ -69,5 +70,26 @@ test("issues valid JWTs and rejects invalid tokens", () => {
   } finally {
     if (previousSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
+test("environment helpers validate the port and clamp bcrypt rounds", () => {
+  const previousPort = process.env.PORT;
+  const previousRounds = process.env.BCRYPT_SALT_ROUNDS;
+  try {
+    process.env.PORT = "not-a-port";
+    assert.throws(() => getPort(), /PORT/);
+    process.env.PORT = "8080";
+    assert.equal(getPort(), 8080);
+
+    process.env.BCRYPT_SALT_ROUNDS = "99";
+    assert.equal(getBcryptSaltRounds(), 10);
+    process.env.BCRYPT_SALT_ROUNDS = "12";
+    assert.equal(getBcryptSaltRounds(), 12);
+  } finally {
+    if (previousPort === undefined) delete process.env.PORT;
+    else process.env.PORT = previousPort;
+    if (previousRounds === undefined) delete process.env.BCRYPT_SALT_ROUNDS;
+    else process.env.BCRYPT_SALT_ROUNDS = previousRounds;
   }
 });

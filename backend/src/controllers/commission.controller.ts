@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
+import { getArtistUserId } from '../conf/env';
 import { CommissionModel, type ICommission } from '../models/Commission';
 import { ServiceListingModel } from '../models/ServiceListing';
 import { UserModel } from '../models/User';
@@ -31,64 +32,59 @@ export const createCommission = async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'La sesión no es válida; inicia sesión nuevamente.' });
   }
 
-  const artistId = process.env.ARTIST_USER_ID;
+  const artistId = getArtistUserId();
   if (!artistId || !Types.ObjectId.isValid(artistId)) {
     return res.status(503).json({ error: 'El administrador debe configurar ARTIST_USER_ID.' });
   }
 
-  try {
-    const artist = await UserModel.findById(artistId).select('_id role');
-    if (!artist || !['artist', 'admin'].includes(artist.role)) {
-      return res.status(503).json({
-        error: 'ARTIST_USER_ID debe corresponder a una cuenta con rol artist o admin.'
-      });
-    }
-
-    const listing = await ServiceListingModel.findOne({ _id: listingId, active: true });
-    if (!listing) {
-      return res.status(404).json({ error: 'El servicio ya no está disponible.' });
-    }
-
-    const packageIndex = listing.packages.findIndex((item) => item.id === packageId);
-    if (packageIndex < 0) {
-      return res.status(400).json({ error: 'El paquete seleccionado ya no está disponible.' });
-    }
-
-    const selectedPackage = listing.packages[packageIndex];
-    const commission = await CommissionModel.create({
-      clientId,
-      artistId: artist._id,
-      catalogListingId: listing.id,
-      service: listing.slug,
-      serviceName: listing.title,
-      serviceDescription: listing.description,
-      serviceRules: [...listing.rules],
-      serviceImages: [...listing.images],
-      packageName: selectedPackage.name,
-      packageDescription: selectedPackage.description,
-      packageIncluded: selectedPackage.included,
-      packageDeliveryDays: selectedPackage.deliveryDays,
-      packageTier: packageIndex,
-      title: listing.title,
-      description,
-      budget: selectedPackage.price,
-      status: 'pending'
+  const artist = await UserModel.findById(artistId).select('_id role');
+  if (!artist || !['artist', 'admin'].includes(artist.role)) {
+    return res.status(503).json({
+      error: 'ARTIST_USER_ID debe corresponder a una cuenta con rol artist o admin.'
     });
-
-    return res.status(201).json({
-      mensaje: 'Solicitud de comisión enviada.',
-      commission: {
-        id: commission.id,
-        title: commission.title,
-        budget: commission.budget,
-        status: commission.status,
-        requestedAt: commission.requestedAt
-      }
-    });
-  } catch (error) {
-    console.error('Error al crear solicitud de comisión:', error);
-    return res.status(500).json({ error: 'No se pudo guardar la solicitud de comisión.' });
   }
+
+  const listing = await ServiceListingModel.findOne({ _id: listingId, active: true });
+  if (!listing) {
+    return res.status(404).json({ error: 'El servicio ya no está disponible.' });
+  }
+
+  const packageIndex = listing.packages.findIndex((item) => item.id === packageId);
+  if (packageIndex < 0) {
+    return res.status(400).json({ error: 'El paquete seleccionado ya no está disponible.' });
+  }
+
+  const selectedPackage = listing.packages[packageIndex];
+  const commission = await CommissionModel.create({
+    clientId,
+    artistId: artist._id,
+    catalogListingId: listing.id,
+    service: listing.slug,
+    serviceName: listing.title,
+    serviceDescription: listing.description,
+    serviceRules: [...listing.rules],
+    serviceImages: [...listing.images],
+    packageName: selectedPackage.name,
+    packageDescription: selectedPackage.description,
+    packageIncluded: selectedPackage.included,
+    packageDeliveryDays: selectedPackage.deliveryDays,
+    packageTier: packageIndex,
+    title: listing.title,
+    description,
+    budget: selectedPackage.price,
+    status: 'pending'
+  });
+
+  return res.status(201).json({
+    mensaje: 'Solicitud de comisión enviada.',
+    commission: {
+      id: commission.id,
+      title: commission.title,
+      budget: commission.budget,
+      status: commission.status,
+      requestedAt: commission.requestedAt
+    }
+  });
 };
 
 export const getCommissions = async (_req: Request, res: Response) => {
@@ -100,16 +96,11 @@ export const getCommissions = async (_req: Request, res: Response) => {
       ? { artistId: userId }
       : { clientId: userId };
 
-  try {
-    const commissions = await CommissionModel.find(filter)
-      .sort({ requestedAt: -1 })
-      .select('-__v')
-      .lean();
-    return res.status(200).json({ commissions: commissions.map(toCommissionDto) });
-  } catch (error) {
-    console.error('Error al consultar solicitudes de comisión:', error);
-    return res.status(500).json({ error: 'No se pudieron consultar las solicitudes.' });
-  }
+  const commissions = await CommissionModel.find(filter)
+    .sort({ requestedAt: -1 })
+    .select('-__v')
+    .lean();
+  return res.status(200).json({ commissions: commissions.map(toCommissionDto) });
 };
 
 const commissionStatuses: ICommission['status'][] = [
@@ -143,22 +134,17 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
     ? { $set: { status, completedAt: new Date() } }
     : { $set: { status }, $unset: { completedAt: 1 } };
 
-  try {
-    const commission = await CommissionModel.findOneAndUpdate(filter, update, {
-      returnDocument: 'after',
-      runValidators: true
-    }).select('-__v');
+  const commission = await CommissionModel.findOneAndUpdate(filter, update, {
+    returnDocument: 'after',
+    runValidators: true
+  }).select('-__v');
 
-    if (!commission) {
-      return res.status(404).json({ error: 'No se encontró una comisión asignada a esta cuenta.' });
-    }
-
-    return res.status(200).json({
-      mensaje: 'Estado de la comisión actualizado.',
-      commission: toCommissionDto(commission.toObject())
-    });
-  } catch (error) {
-    console.error('Error al actualizar estado de comisión:', error);
-    return res.status(500).json({ error: 'No se pudo actualizar la solicitud.' });
+  if (!commission) {
+    return res.status(404).json({ error: 'No se encontró una comisión asignada a esta cuenta.' });
   }
+
+  return res.status(200).json({
+    mensaje: 'Estado de la comisión actualizado.',
+    commission: toCommissionDto(commission.toObject())
+  });
 };
