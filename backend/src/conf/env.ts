@@ -43,6 +43,11 @@ export function getArtistUserId(): string | undefined {
   return process.env.ARTIST_USER_ID?.trim() || undefined;
 }
 
+/** Orígenes permitidos por CORS, separados por coma. Vacío = cualquier origen (desarrollo). */
+export function getAllowOrigin(): string | undefined {
+  return process.env.ALLOW_ORIGIN?.trim() || undefined;
+}
+
 export function getBcryptSaltRounds(): number {
   const rounds = Number(process.env.BCRYPT_SALT_ROUNDS || 10);
   return Number.isInteger(rounds) && rounds >= 10 && rounds <= 15 ? rounds : 10;

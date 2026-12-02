@@ -182,10 +182,29 @@ test("artist public profile includes its saved banner URL", { skip: !process.env
 });
 
 test("registration validates age and never accepts a requested role", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const weakPassword = await postJson("/api/users/register", {
+    name: "Weak Password",
+    email: "weak-password@example.test",
+    password: "aaaaaaaa",
+    repeatPassword: "aaaaaaaa",
+    birthDate: "2000-01-01"
+  });
+  assert.equal(weakPassword.status, 400);
+
+  const mismatch = await postJson("/api/users/register", {
+    name: "Mismatch",
+    email: "mismatch@example.test",
+    password: "Example-pass1",
+    repeatPassword: "Example-pass2",
+    birthDate: "2000-01-01"
+  });
+  assert.equal(mismatch.status, 400);
+
   const underage = await postJson("/api/users/register", {
     name: "Underage",
     email: "underage@example.test",
-    password: "example-password",
+    password: "Example-pass1",
+    repeatPassword: "Example-pass1",
     birthDate: "2015-01-01"
   });
   assert.equal(underage.status, 400);
@@ -193,7 +212,8 @@ test("registration validates age and never accepts a requested role", { skip: !p
   const registration = await postJson("/api/users/register", {
     name: "Integration Client",
     email: "integration-client@example.test",
-    password: "example-password",
+    password: "Example-pass1",
+    repeatPassword: "Example-pass1",
     birthDate: "2000-01-01",
     role: "admin"
   });
@@ -242,7 +262,8 @@ test("registration validates age and never accepts a requested role", { skip: !p
   const duplicate = await postJson("/api/users/register", {
     name: "Duplicate",
     email: "integration-client@example.test",
-    password: "example-password",
+    password: "Example-pass1",
+    repeatPassword: "Example-pass1",
     birthDate: "2000-01-01"
   });
   assert.equal(duplicate.status, 409);
@@ -255,7 +276,7 @@ test("registration validates age and never accepts a requested role", { skip: !p
 
   const login = await postJson("/api/users/login", {
     email: "integration-client@example.test",
-    password: "example-password"
+    password: "Example-pass1"
   });
   assert.equal(login.status, 200);
   assert.equal((await login.json()).user.role, "client");
