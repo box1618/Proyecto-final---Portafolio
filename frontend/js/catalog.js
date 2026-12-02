@@ -1,4 +1,3 @@
-const catalogApiBase = window.ARTFOLIO_CONFIG.apiBaseUrl.replace(/\/$/, "");
 const catalogList = document.querySelector("#commission-list");
 const catalogStatus = document.querySelector("#catalog-status");
 const categoryNav = document.querySelector("#category-nav");
@@ -97,13 +96,10 @@ function renderCatalog(services) {
 
 async function loadCatalog() {
   try {
-    const response = await fetch(`${catalogApiBase}/services`);
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudieron cargar las comisiones.");
+    const result = await Artfolio.request("/services");
     if (!Array.isArray(result.services)) throw new Error("La respuesta del catálogo no es válida.");
     renderCatalog(result.services);
   } catch (error) {
-    console.error("No se pudo cargar el catálogo de comisiones:", error);
     catalogStatus.hidden = false;
     catalogStatus.textContent = error instanceof Error ? error.message : "No se pudieron cargar las comisiones.";
   }
