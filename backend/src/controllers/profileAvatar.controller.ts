@@ -56,7 +56,7 @@ async function updateProfileImage(
     ).select('_id avatarUrl bannerUrl');
     if (!user) return res.status(404).json({ error: 'No se encontró la cuenta.' });
     const savedImageUrl = field === 'avatarUrl' ? user.avatarUrl : user.bannerUrl;
-    return res.status(200).json({ mensaje: `Se actualizó ${label}.`, [field]: savedImageUrl });
+    return res.status(200).json({ message: `Se actualizó ${label}.`, [field]: savedImageUrl });
   } catch {
     throw new HttpError(502, `No se pudo subir o guardar ${label}.`);
   }

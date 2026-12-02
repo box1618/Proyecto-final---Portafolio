@@ -33,7 +33,7 @@ export const createService = async (req: Request, res: Response) => {
 
   try {
     const service = await ServiceListingModel.create(validation.value);
-    return res.status(201).json({ mensaje: 'Servicio creado.', service: toServiceDto(service.toObject()) });
+    return res.status(201).json({ message: 'Servicio creado.', service: toServiceDto(service.toObject()) });
   } catch (error) {
     if (isDuplicateKeyError(error)) {
       return res.status(409).json({ error: 'Ya existe un servicio con ese identificador.' });
@@ -57,7 +57,7 @@ export const updateService = async (req: Request, res: Response) => {
       runValidators: true
     }).select('-__v');
     if (!service) return res.status(404).json({ error: 'No se encontró el servicio.' });
-    return res.status(200).json({ mensaje: 'Servicio actualizado.', service: toServiceDto(service.toObject()) });
+    return res.status(200).json({ message: 'Servicio actualizado.', service: toServiceDto(service.toObject()) });
   } catch (error) {
     if (isDuplicateKeyError(error)) {
       return res.status(409).json({ error: 'Ya existe un servicio con ese identificador.' });
