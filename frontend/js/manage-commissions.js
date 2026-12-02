@@ -4,19 +4,7 @@ const filterButtons = document.querySelectorAll("[data-filter]");
 let commissions = [];
 let currentFilter = "all";
 
-const STATUS_LABELS = {
-  pending: "Pendiente",
-  accepted: "Aceptada",
-  in_progress: "En progreso",
-  completed: "Completada",
-  rejected: "Rechazada"
-};
-
 const STATUS_OPTIONS = ["pending", "accepted", "in_progress", "completed", "rejected"];
-
-function statusLabel(status) {
-  return STATUS_LABELS[status] || "Estado no disponible";
-}
 
 function updateSummary() {
   document.querySelector("#total-count").textContent = String(commissions.length);
@@ -48,7 +36,7 @@ function createStatusControls(commission) {
   STATUS_OPTIONS.forEach((status) => {
     const option = document.createElement("option");
     option.value = status;
-    option.textContent = statusLabel(status);
+    option.textContent = Artfolio.statusLabel(status);
     option.selected = status === commission.status;
     select.append(option);
   });
@@ -117,7 +105,7 @@ function createCommissionCard(commission) {
   title.textContent = commission.title || "Comisión sin título";
   const badge = document.createElement("span");
   badge.className = `status-badge${commission.status === "completed" ? " completed" : ""}${commission.status === "rejected" ? " rejected" : ""}`;
-  badge.textContent = statusLabel(commission.status);
+  badge.textContent = Artfolio.statusLabel(commission.status);
   topline.append(title, badge);
 
   const meta = document.createElement("div");

@@ -247,7 +247,7 @@ serviceForm.addEventListener("submit", async (event) => {
       method: serviceId ? "PUT" : "POST",
       body: serviceData
     });
-    Artfolio.showStatus(editorStatus, result.mensaje || "Servicio guardado.", "success");
+    Artfolio.showStatus(editorStatus, result.message || "Servicio guardado.", "success");
     await loadServices();
     resetEditor();
     Artfolio.showStatus(editorStatus, "Servicio guardado y catálogo actualizado.", "success");

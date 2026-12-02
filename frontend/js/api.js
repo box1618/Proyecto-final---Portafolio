@@ -60,6 +60,18 @@ window.Artfolio = (() => {
       : new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" }).format(date);
   }
 
+  const STATUS_LABELS = {
+    pending: "Pendiente",
+    accepted: "Aceptada",
+    in_progress: "En progreso",
+    completed: "Completada",
+    rejected: "Rechazada"
+  };
+
+  function statusLabel(status) {
+    return STATUS_LABELS[status] || "Estado no disponible";
+  }
+
   async function request(path, options = {}) {
     const {
       method = "GET",
@@ -124,6 +136,7 @@ window.Artfolio = (() => {
     getInitials,
     formatPrice,
     formatDate,
+    statusLabel,
     request
   };
 })();

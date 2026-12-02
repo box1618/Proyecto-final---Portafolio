@@ -151,7 +151,7 @@ export const updateMyProfile = async (req: Request, res: Response) => {
   if (responseTime !== undefined) user.responseTime = responseTime;
   await user.save();
 
-  return res.status(200).json({ mensaje: 'Perfil actualizado.', user: profileUser(user) });
+  return res.status(200).json({ message: 'Perfil actualizado.', user: profileUser(user) });
 };
 
 export const registerUser = async (req: Request, res: Response) => {
@@ -195,7 +195,7 @@ export const registerUser = async (req: Request, res: Response) => {
     const user = await UserModel.create({ name, email, passwordHash, birthDate, role: 'client' });
 
     return res.status(201).json({
-      mensaje: 'Usuario registrado exitosamente.',
+      message: 'Usuario registrado exitosamente.',
       user: publicUser(user),
       token: createAuthToken(user.id)
     });
@@ -226,7 +226,7 @@ export const loginUser = async (req: Request, res: Response) => {
   }
 
   return res.status(200).json({
-    mensaje: 'Inicio de sesión exitoso.',
+    message: 'Inicio de sesión exitoso.',
     user: publicUser(user),
     token: createAuthToken(user.id)
   });

@@ -76,7 +76,7 @@ export const createCommission = async (req: Request, res: Response) => {
   });
 
   return res.status(201).json({
-    mensaje: 'Solicitud de comisión enviada.',
+    message: 'Solicitud de comisión enviada.',
     commission: {
       id: commission.id,
       title: commission.title,
@@ -163,7 +163,7 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
   }
 
   return res.status(200).json({
-    mensaje: 'Estado de la comisión actualizado.',
+    message: 'Estado de la comisión actualizado.',
     commission: toCommissionDto(commission.toObject())
   });
 };
