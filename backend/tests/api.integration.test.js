@@ -274,12 +274,16 @@ test("artists can create and edit service listings while clients cannot", { skip
   const createResponse = await postJson("/api/services", listing, artistToken);
   assert.equal(createResponse.status, 201);
   serviceListing = (await createResponse.json()).service;
+  assert.equal(typeof serviceListing.id, "string");
+  assert.equal(serviceListing._id, undefined);
+  assert.equal(typeof serviceListing.packages[0].id, "string");
+  assert.equal(serviceListing.packages[0]._id, undefined);
 
   const publicResponse = await fetch(`${baseUrl}/api/services/${listing.slug}`);
   assert.equal(publicResponse.status, 200);
   assert.equal((await publicResponse.json()).service.packages[0].price, 85);
 
-  const updateResponse = await fetch(`${baseUrl}/api/services/${serviceListing._id}`, {
+  const updateResponse = await fetch(`${baseUrl}/api/services/${serviceListing.id}`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -349,7 +353,10 @@ test("commission routes enforce roles and scope records to their owners", { skip
     headers: { Authorization: `Bearer ${clientToken}` }
   });
   assert.equal(clientList.status, 200);
-  assert.equal((await clientList.json()).commissions.length, 1);
+  const clientCommissions = (await clientList.json()).commissions;
+  assert.equal(clientCommissions.length, 1);
+  assert.equal(typeof clientCommissions[0].id, "string");
+  assert.equal(clientCommissions[0]._id, undefined);
 
   const forbiddenUpdate = await fetch(`${baseUrl}/api/commissions/${created.id}/status`, {
     method: "PATCH",
@@ -381,9 +388,9 @@ test("commission routes enforce roles and scope records to their owners", { skip
 });
 
 test("catalog commission uses the stored package price instead of a client price", { skip: !process.env.TEST_MONGO_URI }, async () => {
-  const packageId = serviceListing.packages[0]._id;
+  const packageId = serviceListing.packages[0].id;
   const response = await postJson("/api/commissions", {
-    listingId: serviceListing._id,
+    listingId: serviceListing.id,
     packageId,
     description: "Please create a custom portrait.",
     price: 1

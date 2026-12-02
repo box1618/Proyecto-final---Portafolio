@@ -114,7 +114,7 @@ function resetEditor() {
 }
 
 function editService(service) {
-  document.querySelector("#service-id").value = service._id;
+  document.querySelector("#service-id").value = service.id;
   document.querySelector("#service-slug").value = service.slug;
   document.querySelector("#service-slug").disabled = true;
   document.querySelector("#service-category").value = service.category;

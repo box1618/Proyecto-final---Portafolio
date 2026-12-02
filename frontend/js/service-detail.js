@@ -31,7 +31,7 @@ function formatPrice(price) {
 function selectPackage(packageData) {
   selectedPackage = packageData;
   packageOptions.querySelectorAll(".package-choice").forEach((button) => {
-    const active = button.dataset.packageId === packageData._id;
+    const active = button.dataset.packageId === packageData.id;
     button.classList.toggle("selected", active);
     button.setAttribute("aria-pressed", String(active));
   });
@@ -108,7 +108,7 @@ function renderService(service) {
     const button = document.createElement("button");
     button.className = "package-choice";
     button.type = "button";
-    button.dataset.packageId = packageData._id;
+    button.dataset.packageId = packageData.id;
     button.setAttribute("aria-pressed", "false");
     const main = document.createElement("div");
     main.className = "package-choice-main";
@@ -169,8 +169,8 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
         Authorization: `Bearer ${token}`
       },
       body: JSON.stringify({
-        listingId: currentService._id,
-        packageId: selectedPackage._id,
+        listingId: currentService.id,
+        packageId: selectedPackage.id,
         description: document.querySelector("#commission-message").value.trim()
       })
     });

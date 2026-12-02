@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import { CommissionModel, type ICommission } from '../models/Commission';
 import { ServiceListingModel } from '../models/ServiceListing';
 import { UserModel } from '../models/User';
+import { toCommissionDto } from '../utils/serializers';
 
 export const createCommission = async (req: Request, res: Response) => {
   const body: unknown = req.body;
@@ -104,7 +105,7 @@ export const getCommissions = async (_req: Request, res: Response) => {
       .sort({ requestedAt: -1 })
       .select('-__v')
       .lean();
-    return res.status(200).json({ commissions });
+    return res.status(200).json({ commissions: commissions.map(toCommissionDto) });
   } catch (error) {
     console.error('Error al consultar solicitudes de comisión:', error);
     return res.status(500).json({ error: 'No se pudieron consultar las solicitudes.' });
@@ -144,7 +145,7 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
 
   try {
     const commission = await CommissionModel.findOneAndUpdate(filter, update, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true
     }).select('-__v');
 
@@ -154,7 +155,7 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
 
     return res.status(200).json({
       mensaje: 'Estado de la comisión actualizado.',
-      commission
+      commission: toCommissionDto(commission.toObject())
     });
   } catch (error) {
     console.error('Error al actualizar estado de comisión:', error);
