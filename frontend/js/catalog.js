@@ -24,14 +24,14 @@ function createServiceCard(service) {
   card.className = "commission-card";
   card.href = `pages/service.html?slug=${encodeURIComponent(service.slug)}`;
 
-  const artwork = makeElement("div", "commission-art");
-  artwork.setAttribute("aria-hidden", "true");
+  const art = makeElement("div", "commission-art");
+  art.setAttribute("aria-hidden", "true");
   if (service.images[0]) {
     const image = document.createElement("img");
     image.src = service.images[0];
     image.alt = "";
     image.loading = "lazy";
-    artwork.append(image);
+    art.append(image);
   }
 
   const info = makeElement("div", "commission-info");
@@ -59,7 +59,7 @@ function createServiceCard(service) {
   arrow.setAttribute("aria-hidden", "true");
   linkLabel.append(arrow);
   info.append(linkLabel);
-  card.append(artwork, info);
+  card.append(art, info);
   return card;
 }
 

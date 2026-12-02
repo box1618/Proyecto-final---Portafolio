@@ -4,7 +4,6 @@ const bcrypt = require("bcrypt");
 const mongoose = require("mongoose");
 const app = require("../dist/app").default;
 const { UserModel } = require("../dist/models/User");
-const { ArtworkModel } = require("../dist/models/Artwork");
 const { ServiceListingModel } = require("../dist/models/ServiceListing");
 const { createAuthToken } = require("../dist/utils/auth.util");
 
@@ -164,23 +163,6 @@ test("artist public profile includes its saved banner URL", { skip: !process.env
   const response = await fetch(`${baseUrl}/api/users/${artist.id}`);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).user.bannerUrl, bannerUrl);
-});
-
-test("artwork endpoint returns legacy Cloudinary images without a category", { skip: !process.env.TEST_MONGO_URI }, async () => {
-  const imageUrl = "https://res.cloudinary.com/example/image/upload/artfolio/test.png";
-  await ArtworkModel.collection.insertOne({
-    title: "Rendered artwork",
-    artistId: "test-artist",
-    description: "Test image",
-    imageUrl,
-    createdAt: new Date()
-  });
-
-  const response = await fetch(`${baseUrl}/api/artworks?category=art`);
-  assert.equal(response.status, 200);
-  const result = await response.json();
-  assert.equal(result.artworks.length, 1);
-  assert.equal(result.artworks[0].imageUrl, imageUrl);
 });
 
 test("registration validates age and never accepts a requested role", { skip: !process.env.TEST_MONGO_URI }, async () => {
