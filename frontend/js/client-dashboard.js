@@ -42,11 +42,6 @@ function toggleClientProfile(forceOpen) {
   clientProfileStatus.hidden = true;
 }
 
-function serviceLabel(service) {
-  const labels = { concept: "Concept Art", "3d": "Dibujo renderizado", animation: "Animación 2D" };
-  return labels[service] || "Comisión";
-}
-
 function renderOrders() {
   ordersList.replaceChildren();
   const visibleOrders = commissions.filter((commission) => {
@@ -87,7 +82,7 @@ function renderOrders() {
     const meta = document.createElement("div");
     meta.className = "order-meta";
     const service = document.createElement("span");
-    service.textContent = commission.serviceName || serviceLabel(commission.service);
+    service.textContent = commission.serviceName || "Comisión";
     if (commission.packageName) {
       const packageName = document.createElement("span");
       packageName.textContent = `Paquete: ${commission.packageName}`;
