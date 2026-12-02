@@ -41,7 +41,7 @@ Proyecto-final---Portafolio/
 │   │   ├── controllers/           # Lógica de cada endpoint
 │   │   ├── middleware/
 │   │   │   ├── auth.middleware.ts # requireAuth y requireRole
-│   │   │   └── error.middleware.ts# 404 y manejo central de errores
+│   │   │   └── error.middleware.ts # 404 y manejo central de errores
 │   │   ├── models/                # Esquemas de Mongoose
 │   │   ├── routes/                # Definición de rutas y middlewares por ruta
 │   │   ├── scripts/               # Seed y limpieza de datos
@@ -67,7 +67,7 @@ Proyecto-final---Portafolio/
 │   │   ├── config.js              # URL del API
 │   │   ├── edit-profile.js        # Edición de perfil del artista
 │   │   ├── manage-commissions.js  # Gestión de solicitudes (artista/admin)
-│   │   ├── manage-services.js     # CRUD de servicios y paquetes
+│   │   ├── manage-services.js     # Creación y edición de servicios y paquetes
 │   │   ├── profile.js             # Perfil público del artista
 │   │   └── service-detail.js      # Detalle del servicio y envío de comisión
 │   ├── pages/
@@ -110,7 +110,7 @@ Solo existen tres colecciones. Los paquetes viven **dentro** de cada `ServiceLis
 erDiagram
     USERS ||--o{ COMMISSIONS : "solicita (clientId)"
     USERS ||--o{ COMMISSIONS : "recibe (artistId)"
-    SERVICELISTINGS ||--o{ COMMISSIONS : "origina (catalogListingId)"
+    SERVICELISTINGS |o--o{ COMMISSIONS : "origina (catalogListingId)"
     SERVICELISTINGS ||--|{ PACKAGES : "contiene (embebidos)"
 
     USERS {
@@ -144,6 +144,7 @@ erDiagram
     }
 
     PACKAGES {
+        ObjectId _id
         string name
         string description
         number price
@@ -179,7 +180,7 @@ Es el servicio que el artista ofrece, con sus paquetes y precios. Existe aunque 
   - activo: true
 ```
 
-Un servicio debe tener entre 1 y 5 paquetes. Los precios se guardan en centavos como número (`price`), entre 0.01 y 1,000,000.
+Un servicio debe tener entre 1 y 5 paquetes. `price` guarda el importe en dólares (USD), con un valor entre 0.01 y 1,000,000.
 
 ### `Commission`: la orden
 
@@ -217,7 +218,7 @@ Roles `client`, `artist` y `admin`. El `passwordHash` tiene `select: false`, as�
 - Registro e inicio de sesión con JWT; registro exclusivo para clientes.
 - Edición de perfil y subida de avatar para clientes.
 - Edición de perfil y subida de avatar/banner para artistas y administradores.
-- CRUD de servicios y paquetes para artistas y administradores.
+- Creación y edición de servicios y paquetes para artistas y administradores.
 - Solicitud de comisión con paquete, descripción y precio calculado en el servidor.
 - Panel del cliente con filtros por estado.
 - Panel del artista para aceptar, iniciar, completar o rechazar solicitudes.
@@ -252,7 +253,7 @@ cp backend/src/.env.example backend/src/.env
 | `MONGO_URI` | Sí | Cadena de conexión de MongoDB. |
 | `JWT_SECRET` | Sí | Secreto aleatorio de 32 caracteres o más. |
 | `BCRYPT_SALT_ROUNDS` | No | Rondas de bcrypt. Por defecto `10`. |
-| `ARTIST_USER_ID` | Sí | `_id` de la cuenta con rol `artist` o `admin`. |
+| `ARTIST_USER_ID` | Para el flujo de comisiones | `_id` de la cuenta con rol `artist` o `admin`. Sin este valor el servidor puede arrancar, pero no puede asignar nuevas comisiones. |
 | `ALLOW_ORIGIN` | No | Orígenes permitidos por CORS, separados por coma. |
 | `CLOUDINARY_CLOUD_NAME` | No | Nombre del cloud de Cloudinary. |
 | `CLOUDINARY_API_KEY` | No | API key de Cloudinary. |
@@ -276,14 +277,7 @@ npm run seed:services
 
 El seed solo agrega los servicios que todavía no existen; no sobrescribe cambios.
 
-### 6. Crear la cuenta de artista
-
-1. Regístrate normalmente desde el sitio (se crea como `client`).
-2. En MongoDB, cambia su `role` a `artist` o `admin`.
-3. Copia su `_id` en `ARTIST_USER_ID` dentro de `backend/src/.env`.
-4. Reinicia el backend.
-
-### 7. Arrancar el proyecto
+### 6. Arrancar el proyecto
 
 En una terminal:
 
@@ -298,6 +292,13 @@ npm run frontend
 ```
 
 Abre `http://localhost:5500`. El API queda en `http://localhost:3000`. Si cambias el puerto o la URL del API, actualiza `frontend/js/config.js`.
+
+### 7. Crear la cuenta de artista
+
+1. Regístrate desde el sitio (la cuenta se crea como `client`).
+2. En MongoDB, cambia su `role` a `artist` o `admin`.
+3. Copia su `_id` en `ARTIST_USER_ID` dentro de `backend/src/.env`.
+4. Reinicia el backend.
 
 ### Scripts disponibles
 
@@ -317,7 +318,7 @@ Abre `http://localhost:5500`. El API queda en `http://localhost:3000`. Si cambia
 
 ## API
 
-Todas las respuestas usan `id` (nunca `_id`). Los errores se devuelven como `{ "error": "..." }` y los éxitos como `{ "message": "...", ...datos }`.
+Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores se devuelven como `{ "error": "..." }`. Cuando una respuesta exitosa incluye un mensaje, usa `message`.
 
 ### Públicos
 
@@ -341,7 +342,7 @@ Todas las respuestas usan `id` (nunca `_id`). Los errores se devuelven como `{ "
 | `POST` | `/api/users/me/banner` | artist, admin | Sube banner (máx. 5 MB). |
 | `GET` | `/api/commissions` | Cualquiera | Cliente: las suyas. Artista: las asignadas. Admin: todas. |
 | `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. |
-| `PATCH` | `/api/commissions/:id/status` | artist, admin | Cambia el estado de una comisión propia. |
+| `PATCH` | `/api/commissions/:id/status` | artist, admin | El artista actualiza las asignadas; el administrador puede actualizar cualquiera. |
 | `GET` | `/api/services/manage` | artist, admin | Servicios editables, incluidos los inactivos. |
 | `POST` | `/api/services` | artist, admin | Crea un servicio con paquetes. |
 | `PUT` | `/api/services/:id` | artist, admin | Actualiza un servicio. |
@@ -360,9 +361,9 @@ El JWT se envía como `Authorization: Bearer <token>`. Dura siete días y no se 
 - **Autorización por dueño:** las comisiones y los perfiles se filtran por `clientId`, `artistId` o `userId`. Conocer un `id` no da acceso.
 - **Rate limiting:** 10 intentos por 15 minutos en registro y login.
 - **Cabeceras:** `helmet()`.
-- **CORS:** restringido a `ALLOW_ORIGIN`.
+- **CORS:** restringido a los orígenes de `ALLOW_ORIGIN` cuando se configura.
 - **Cuerpo JSON:** máximo 32 KB.
-- **Subidas:** máximo 5 MB y un archivo por petición; se validan tipo y tamaño.
+- **Subidas:** máximo 5 MB por archivo; un archivo por petición para avatar o banner y hasta seis para imágenes de servicio.
 - **Secretos:** `backend/src/.env` nunca se sube a Git.
 
 ---
