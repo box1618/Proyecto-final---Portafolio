@@ -29,6 +29,8 @@ authForm.addEventListener("submit", async (event) => {
       return;
     }
 
+    payload.repeatPassword = confirmation;
+
     const day = authForm.querySelector("#birth-day").value.padStart(2, "0");
     const month = authForm.querySelector("#birth-month").value;
     const year = authForm.querySelector("#birth-year").value;

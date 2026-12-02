@@ -1,8 +1,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { parseAdultBirthDate } = require("../dist/utils/authValidation");
+const { PASSWORD_PATTERN, parseAdultBirthDate } = require("../dist/utils/authValidation");
 const { createAuthToken, verifyAuthToken } = require("../dist/utils/auth.util");
-const { getBcryptSaltRounds, getPort } = require("../dist/conf/env");
+const { getAllowOrigin, getBcryptSaltRounds, getPort } = require("../dist/conf/env");
 const { validateServiceListingInput } = require("../dist/utils/serviceListingValidation");
 const { UserModel } = require("../dist/models/User");
 
@@ -15,6 +15,14 @@ test("rejects underage and impossible birth dates", () => {
   const now = new Date("2026-11-22T12:00:00.000Z");
   assert.equal(parseAdultBirthDate("2008-11-23", now), null);
   assert.equal(parseAdultBirthDate("2000-02-30", now), null);
+});
+
+test("requires strong passwords with upper, lower and number", () => {
+  assert.equal(PASSWORD_PATTERN.test("Example-pass1"), true);
+  assert.equal(PASSWORD_PATTERN.test("aaaaaaaa"), false);
+  assert.equal(PASSWORD_PATTERN.test("example-password"), false);
+  assert.equal(PASSWORD_PATTERN.test("EXAMPLE-PASSWORD1"), false);
+  assert.equal(PASSWORD_PATTERN.test("Short1"), false);
 });
 
 test("validates editable service listings and their package prices", () => {
@@ -76,7 +84,13 @@ test("issues valid JWTs and rejects invalid tokens", () => {
 test("environment helpers validate the port and clamp bcrypt rounds", () => {
   const previousPort = process.env.PORT;
   const previousRounds = process.env.BCRYPT_SALT_ROUNDS;
+  const previousOrigin = process.env.ALLOW_ORIGIN;
   try {
+    delete process.env.ALLOW_ORIGIN;
+    assert.equal(getAllowOrigin(), undefined);
+    process.env.ALLOW_ORIGIN = " https://artfolio.example ";
+    assert.equal(getAllowOrigin(), "https://artfolio.example");
+
     process.env.PORT = "not-a-port";
     assert.throws(() => getPort(), /PORT/);
     process.env.PORT = "8080";
@@ -91,5 +105,7 @@ test("environment helpers validate the port and clamp bcrypt rounds", () => {
     else process.env.PORT = previousPort;
     if (previousRounds === undefined) delete process.env.BCRYPT_SALT_ROUNDS;
     else process.env.BCRYPT_SALT_ROUNDS = previousRounds;
+    if (previousOrigin === undefined) delete process.env.ALLOW_ORIGIN;
+    else process.env.ALLOW_ORIGIN = previousOrigin;
   }
 });

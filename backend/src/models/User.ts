@@ -19,7 +19,8 @@ const userSchema = new Schema<IUser>({
   name: { type: String, required: true, trim: true, maxlength: 50 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
   role: { type: String, enum: ['client', 'artist', 'admin'], default: 'client' },
-  passwordHash: { type: String, required: true },
+  // select: false evita que el hash se lea por accidente; el login lo pide explícitamente.
+  passwordHash: { type: String, required: true, select: false },
   birthDate: { type: Date },
   handle: { type: String, trim: true, maxlength: 30 },
   avatarUrl: { type: String, trim: true, maxlength: 500 },

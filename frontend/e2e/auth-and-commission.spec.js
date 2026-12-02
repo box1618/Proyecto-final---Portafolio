@@ -19,7 +19,7 @@ test("admin signs in to the artist storefront instead of the client dashboard", 
 
   await page.goto("/pages/login.html?returnTo=client-dashboard.html");
   await page.locator("#email").fill("admin@example.test");
-  await page.locator("#password").fill("example-password");
+  await page.locator("#password").fill("Example-pass1");
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
 
   await expect(page).toHaveURL(/index\.html$/);
@@ -66,14 +66,14 @@ test("client registers, signs in, and submits a commission", async ({ page }) =>
   await page.locator("#birth-day").fill("1");
   await page.locator("#birth-month").selectOption("01");
   await page.locator("#birth-year").fill("2000");
-  await page.locator("#password").fill("example-password");
-  await page.locator("#confirm-password").fill("example-password");
+  await page.locator("#password").fill("Example-pass1");
+  await page.locator("#confirm-password").fill("Example-pass1");
   await page.locator("#terms").check();
   await page.getByRole("button", { name: /Completar registro/ }).click();
   await expect(page).toHaveURL(/login\.html\?registered=1$/);
 
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill("example-password");
+  await page.locator("#password").fill("Example-pass1");
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
   await expect(page).toHaveURL(/client-dashboard\.html$/);
   await expect(page.locator("#client-name")).toHaveText("E2E Client");

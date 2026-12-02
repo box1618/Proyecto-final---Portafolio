@@ -4,7 +4,7 @@ import type { HydratedDocument } from 'mongoose';
 import { getArtistUserId, getBcryptSaltRounds } from '../conf/env';
 import { UserModel, type IUser } from '../models/User';
 import { createAuthToken } from '../utils/auth.util';
-import { isValidEmail, parseAdultBirthDate } from '../utils/authValidation';
+import { isValidEmail, parseAdultBirthDate, PASSWORD_PATTERN } from '../utils/authValidation';
 
 const publicUser = (user: { id: string; name: string; email: string; role: string }) => ({
   id: user.id,
@@ -164,6 +164,7 @@ export const registerUser = async (req: Request, res: Response) => {
   const name = typeof data.name === 'string' ? data.name.trim() : '';
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
   const password = typeof data.password === 'string' ? data.password : '';
+  const repeatPassword = typeof data.repeatPassword === 'string' ? data.repeatPassword : '';
   const birthDate = parseAdultBirthDate(data.birthDate);
 
   if (!name || name.length > 50) {
@@ -172,8 +173,13 @@ export const registerUser = async (req: Request, res: Response) => {
   if (!isValidEmail(email)) {
     return res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
   }
-  if (password.length < 8 || password.length > 128) {
-    return res.status(400).json({ error: 'La contraseña debe tener entre 8 y 128 caracteres.' });
+  if (!PASSWORD_PATTERN.test(password)) {
+    return res.status(400).json({
+      error: 'La contraseña debe tener entre 8 y 128 caracteres, una mayúscula, una minúscula y un número.'
+    });
+  }
+  if (password !== repeatPassword) {
+    return res.status(400).json({ error: 'Las contraseñas no coinciden.' });
   }
   if (!birthDate) {
     return res.status(400).json({ error: 'Debes indicar una fecha válida y ser mayor de 18 años.' });
@@ -214,7 +220,7 @@ export const loginUser = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Ingresa un correo y contraseña válidos.' });
   }
 
-  const user = await UserModel.findOne({ email });
+  const user = await UserModel.findOne({ email }).select('+passwordHash');
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
   }
