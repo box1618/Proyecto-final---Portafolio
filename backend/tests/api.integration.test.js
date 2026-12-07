@@ -5,7 +5,9 @@ const mongoose = require("mongoose");
 const app = require("../dist/app").default;
 const { UserModel } = require("../dist/models/User");
 const { ServiceListingModel } = require("../dist/models/ServiceListing");
+const { CommissionModel } = require("../dist/models/Commission");
 const { createAuthToken } = require("../dist/utils/auth.util");
+const { v2: cloudinary } = require("cloudinary");
 
 const testJwtSecret = "integration-test-secret-with-at-least-32-characters";
 let server;
@@ -35,6 +37,11 @@ before(async () => {
 
     await mongoose.connect(process.env.TEST_MONGO_URI);
     await mongoose.connection.dropDatabase();
+    await Promise.all([
+      UserModel.syncIndexes(),
+      ServiceListingModel.syncIndexes(),
+      CommissionModel.syncIndexes()
+    ]);
     artist = await UserModel.create({
       name: "Integration Artist",
       email: "integration-artist@example.test",
@@ -46,6 +53,9 @@ before(async () => {
     });
     process.env.ARTIST_USER_ID = artist.id;
   }
+  process.env.CLOUDINARY_CLOUD_NAME = "integration-cloud";
+  process.env.CLOUDINARY_API_KEY = "integration-key";
+  process.env.CLOUDINARY_API_SECRET = "integration-secret";
 
   server = app.listen(0);
   await new Promise((resolve, reject) => {
@@ -439,4 +449,407 @@ test("catalog commission uses the stored package price instead of a client price
   const commission = (await response.json()).commission;
   assert.equal(commission.budget, 95);
   assert.equal(commission.title, "Updated portrait");
+});
+
+const originalUploadStream = cloudinary.uploader.upload_stream;
+
+function authHeaders(token) {
+  return { Authorization: `Bearer ${token}` };
+}
+
+function patchJson(path, body, token) {
+  return fetch(`${baseUrl}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body)
+  });
+}
+
+function putJson(path, body, token) {
+  return fetch(`${baseUrl}${path}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body)
+  });
+}
+
+function stubCloudinary(handler) {
+  cloudinary.uploader.upload_stream = (_options, callback) => ({
+    end: () => handler(callback)
+  });
+}
+
+function restoreCloudinary() {
+  cloudinary.uploader.upload_stream = originalUploadStream;
+}
+
+function imageForm(field, filename, type = "image/png", content = "image-bytes") {
+  const form = new FormData();
+  form.append(field, new Blob([content], { type }), filename);
+  return form;
+}
+
+function validListingBody(slug) {
+  return {
+    slug,
+    category: "Illustration",
+    title: "Portrait commission",
+    description: "An editable illustration service.",
+    rules: ["One revision included."],
+    images: [],
+    packages: [{
+      name: "Color",
+      description: "Full color portrait.",
+      price: 85,
+      deliveryDays: 7,
+      included: "One character."
+    }],
+    active: true,
+    displayOrder: 0
+  };
+}
+
+test("authenticated users can read their own profile", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const response = await fetch(`${baseUrl}/api/users/me`, { headers: authHeaders(clientToken) });
+  assert.equal(response.status, 200);
+  const { user } = await response.json();
+  assert.equal(user.role, "client");
+  assert.equal(user.email, "integration-client@example.test");
+  assert.equal("bannerUrl" in user, false);
+});
+
+test("public profiles omit private fields and fill artist defaults", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const client = await UserModel.findOne({ email: "integration-client@example.test" });
+  const clientResponse = await fetch(`${baseUrl}/api/users/${client.id}`);
+  assert.equal(clientResponse.status, 200);
+  const publicClient = (await clientResponse.json()).user;
+  assert.equal(publicClient.role, "client");
+  assert.equal("email" in publicClient, false);
+  assert.equal("artistTitle" in publicClient, false);
+
+  const bareArtist = await UserModel.create({
+    name: "Bare Artist",
+    email: "bare-artist@example.test",
+    passwordHash: "unused-test-password",
+    role: "artist"
+  });
+  const bareResponse = await fetch(`${baseUrl}/api/users/${bareArtist.id}`);
+  assert.equal(bareResponse.status, 200);
+  const bare = (await bareResponse.json()).user;
+  assert.equal(bare.handle, "artfoliostudio");
+  assert.equal(bare.artistTitle, "Artista digital / concept artist");
+  assert.match(bare.bio, /Diseño mundos/);
+  assert.match(bare.responseTime, /1-2 días/);
+
+  const missing = await fetch(`${baseUrl}/api/users/${new mongoose.Types.ObjectId()}`);
+  assert.equal(missing.status, 404);
+  const invalid = await fetch(`${baseUrl}/api/users/not-an-id`);
+  assert.equal(invalid.status, 404);
+});
+
+test("configured artist endpoint reports missing or invalid configuration", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const previous = process.env.ARTIST_USER_ID;
+  try {
+    delete process.env.ARTIST_USER_ID;
+    let response = await fetch(`${baseUrl}/api/users/artist`);
+    assert.equal(response.status, 503);
+
+    process.env.ARTIST_USER_ID = "not-an-id";
+    response = await fetch(`${baseUrl}/api/users/artist`);
+    assert.equal(response.status, 503);
+
+    const client = await UserModel.findOne({ email: "integration-client@example.test" });
+    process.env.ARTIST_USER_ID = client.id;
+    response = await fetch(`${baseUrl}/api/users/artist`);
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /artista o administrador/);
+  } finally {
+    process.env.ARTIST_USER_ID = previous;
+  }
+});
+
+test("public and manageable service listings are available", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const publicResponse = await fetch(`${baseUrl}/api/services`);
+  assert.equal(publicResponse.status, 200);
+  assert.ok(Array.isArray((await publicResponse.json()).services));
+
+  const manageResponse = await fetch(`${baseUrl}/api/services/manage`, {
+    headers: authHeaders(createAuthToken(artist.id))
+  });
+  assert.equal(manageResponse.status, 200);
+  assert.ok((await manageResponse.json()).services.length >= 2);
+
+  const missing = await fetch(`${baseUrl}/api/services/does-not-exist`);
+  assert.equal(missing.status, 404);
+});
+
+test("service mutations validate input and reject duplicate slugs", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const artistToken = createAuthToken(artist.id);
+
+  const invalid = await postJson("/api/services", {}, artistToken);
+  assert.equal(invalid.status, 400);
+
+  const duplicate = await postJson("/api/services", validListingBody("integration-portrait"), artistToken);
+  assert.equal(duplicate.status, 409);
+
+  const invalidId = await putJson("/api/services/not-an-id", validListingBody("anything"), artistToken);
+  assert.equal(invalidId.status, 400);
+
+  const missingId = await putJson(`/api/services/${new mongoose.Types.ObjectId()}`, validListingBody("missing"), artistToken);
+  assert.equal(missingId.status, 404);
+
+  const invalidBody = await putJson(`/api/services/${serviceListing.id}`, {}, artistToken);
+  assert.equal(invalidBody.status, 400);
+});
+
+test("commission creation rejects inactive listings and unknown packages", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const inactive = await ServiceListingModel.create({
+    ...validListingBody("integration-inactive"),
+    active: false
+  });
+  const inactiveResponse = await postJson("/api/commissions", {
+    listingId: String(inactive._id),
+    packageId: String(inactive.packages[0]._id),
+    description: "Inactive listing"
+  }, clientToken);
+  assert.equal(inactiveResponse.status, 404);
+
+  const unknownPackage = await postJson("/api/commissions", {
+    listingId: serviceListing.id,
+    packageId: String(new mongoose.Types.ObjectId()),
+    description: "Unknown package"
+  }, clientToken);
+  assert.equal(unknownPackage.status, 400);
+});
+
+test("commission creation requires a valid configured artist", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const previous = process.env.ARTIST_USER_ID;
+  const client = await UserModel.findOne({ email: "integration-client@example.test" });
+  const payload = {
+    listingId: serviceListing.id,
+    packageId: serviceListing.packages[0].id,
+    description: "Valid commission"
+  };
+  try {
+    delete process.env.ARTIST_USER_ID;
+    let response = await postJson("/api/commissions", payload, clientToken);
+    assert.equal(response.status, 503);
+
+    process.env.ARTIST_USER_ID = "not-an-id";
+    response = await postJson("/api/commissions", payload, clientToken);
+    assert.equal(response.status, 503);
+
+    process.env.ARTIST_USER_ID = client.id;
+    response = await postJson("/api/commissions", payload, clientToken);
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /artist o admin/);
+  } finally {
+    process.env.ARTIST_USER_ID = previous;
+  }
+});
+
+test("admins see every commission and missing clients are returned as null", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const admin = await UserModel.create({
+    name: "Integration Admin",
+    email: "integration-admin@example.test",
+    passwordHash: "unused-test-password",
+    role: "admin"
+  });
+  const orphan = await CommissionModel.create({
+    clientId: new mongoose.Types.ObjectId(),
+    artistId: artist.id,
+    service: "orphan",
+    title: "Orphan commission",
+    description: "Commission without a client row",
+    budget: 5,
+    packageTier: 0,
+    status: "pending"
+  });
+
+  const response = await fetch(`${baseUrl}/api/commissions`, {
+    headers: authHeaders(createAuthToken(admin.id))
+  });
+  assert.equal(response.status, 200);
+  const { commissions } = await response.json();
+  const found = commissions.find((commission) => commission.id === orphan.id);
+  assert.ok(found);
+  assert.equal(found.client, null);
+});
+
+test("commission status updates enforce ownership and clear completedAt", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const client = await UserModel.findOne({ email: "integration-client@example.test" });
+  const admin = await UserModel.findOne({ email: "integration-admin@example.test" });
+  const target = await CommissionModel.create({
+    clientId: client.id,
+    artistId: artist.id,
+    service: "status-test",
+    title: "Status test",
+    description: "Commission used to test status transitions",
+    budget: 10,
+    packageTier: 0,
+    status: "completed",
+    completedAt: new Date()
+  });
+  const otherArtist = await UserModel.create({
+    name: "Other Artist",
+    email: "other-artist@example.test",
+    passwordHash: "unused-test-password",
+    role: "artist"
+  });
+  const artistToken = createAuthToken(artist.id);
+
+  const pending = await patchJson(`/api/commissions/${target.id}/status`, { status: "pending" }, artistToken);
+  assert.equal(pending.status, 200);
+  const pendingCommission = (await pending.json()).commission;
+  assert.equal(pendingCommission.status, "pending");
+  assert.equal(pendingCommission.completedAt, undefined);
+
+  const foreign = await patchJson(
+    `/api/commissions/${target.id}/status`,
+    { status: "accepted" },
+    createAuthToken(otherArtist.id)
+  );
+  assert.equal(foreign.status, 404);
+
+  const adminUpdate = await patchJson(
+    `/api/commissions/${target.id}/status`,
+    { status: "accepted" },
+    createAuthToken(admin.id)
+  );
+  assert.equal(adminUpdate.status, 200);
+
+  const badStatus = await patchJson(`/api/commissions/${target.id}/status`, { status: "unknown" }, artistToken);
+  assert.equal(badStatus.status, 400);
+
+  const badId = await patchJson("/api/commissions/not-an-id/status", { status: "pending" }, artistToken);
+  assert.equal(badId.status, 400);
+});
+
+test("oversized JSON bodies return a JSON 413", async () => {
+  const response = await fetch(`${baseUrl}/api/users/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: "artist@example.test",
+      password: "Example-pass1",
+      padding: "x".repeat(40 * 1024)
+    })
+  });
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { error: "La solicitud es demasiado grande." });
+});
+
+test("profile image uploads require a file", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const response = await fetch(`${baseUrl}/api/users/me/avatar`, {
+    method: "POST",
+    headers: authHeaders(createAuthToken(artist.id)),
+    body: new FormData()
+  });
+  assert.equal(response.status, 400);
+});
+
+test("profile image uploads store the secure URL", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  stubCloudinary((callback) => callback(null, {
+    secure_url: "https://res.cloudinary.com/integration/image/upload/avatar.png"
+  }));
+  try {
+    const avatarResponse = await fetch(`${baseUrl}/api/users/me/avatar`, {
+      method: "POST",
+      headers: authHeaders(createAuthToken(artist.id)),
+      body: imageForm("avatar", "avatar.png")
+    });
+    assert.equal(avatarResponse.status, 200);
+    assert.equal(
+      (await avatarResponse.json()).avatarUrl,
+      "https://res.cloudinary.com/integration/image/upload/avatar.png"
+    );
+
+    const bannerResponse = await fetch(`${baseUrl}/api/users/me/banner`, {
+      method: "POST",
+      headers: authHeaders(createAuthToken(artist.id)),
+      body: imageForm("banner", "banner.jpg", "image/jpeg")
+    });
+    assert.equal(bannerResponse.status, 200);
+    assert.equal(
+      (await bannerResponse.json()).bannerUrl,
+      "https://res.cloudinary.com/integration/image/upload/avatar.png"
+    );
+  } finally {
+    restoreCloudinary();
+  }
+});
+
+test("profile image uploads report Cloudinary failures", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  stubCloudinary((callback) => callback(new Error("cloudinary down"), undefined));
+  try {
+    const response = await fetch(`${baseUrl}/api/users/me/avatar`, {
+      method: "POST",
+      headers: authHeaders(createAuthToken(artist.id)),
+      body: imageForm("avatar", "avatar.png")
+    });
+    assert.equal(response.status, 502);
+  } finally {
+    restoreCloudinary();
+  }
+
+  stubCloudinary((callback) => callback(null, {}));
+  try {
+    const response = await fetch(`${baseUrl}/api/users/me/avatar`, {
+      method: "POST",
+      headers: authHeaders(createAuthToken(artist.id)),
+      body: imageForm("avatar", "avatar.png")
+    });
+    assert.equal(response.status, 502);
+  } finally {
+    restoreCloudinary();
+  }
+});
+
+test("service images validate files and return secure URLs", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const artistToken = createAuthToken(artist.id);
+
+  const empty = await fetch(`${baseUrl}/api/services/images`, {
+    method: "POST",
+    headers: authHeaders(artistToken),
+    body: new FormData()
+  });
+  assert.equal(empty.status, 400);
+
+  const notAnImage = await fetch(`${baseUrl}/api/services/images`, {
+    method: "POST",
+    headers: authHeaders(artistToken),
+    body: imageForm("images", "notes.txt", "text/plain")
+  });
+  assert.equal(notAnImage.status, 400);
+  assert.match((await notAnImage.json()).error, /Solo se permiten archivos de imagen/);
+
+  stubCloudinary((callback) => callback(null, {
+    secure_url: "https://res.cloudinary.com/integration/image/upload/service.png"
+  }));
+  try {
+    const form = new FormData();
+    form.append("images", new Blob(["one"], { type: "image/png" }), "one.png");
+    form.append("images", new Blob(["two"], { type: "image/png" }), "two.png");
+    const response = await fetch(`${baseUrl}/api/services/images`, {
+      method: "POST",
+      headers: authHeaders(artistToken),
+      body: form
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).images.length, 2);
+  } finally {
+    restoreCloudinary();
+  }
+
+  stubCloudinary((callback) => callback(new Error("cloudinary down"), undefined));
+  try {
+    const response = await fetch(`${baseUrl}/api/services/images`, {
+      method: "POST",
+      headers: authHeaders(artistToken),
+      body: imageForm("images", "one.png")
+    });
+    assert.equal(response.status, 502);
+  } finally {
+    restoreCloudinary();
+  }
 });

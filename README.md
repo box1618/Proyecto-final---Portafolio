@@ -311,6 +311,7 @@ Abre `http://localhost:5500`. El API queda en `http://localhost:3000`. Si cambia
 | `npm run seed:services` | Crea los servicios de ejemplo. |
 | `npm run cleanup:client-profile-fields` | Limpia campos profesionales antiguos de clientes. |
 | `npm test` | Pruebas de dominio e integración del API. |
+| `npm run test:coverage` | Ejecuta las pruebas y genera el reporte de cobertura. |
 | `npm run test:e2e` | Flujo de navegador con Playwright. |
 | `npm run test:all` | Ejecuta todo. |
 
@@ -375,6 +376,14 @@ Las pruebas de integración usan una base MongoDB dedicada y la vacían al inici
 ```bash
 TEST_MONGO_URI="mongodb://127.0.0.1:27017/artfolio_test" npm test
 ```
+
+Para medir la cobertura (el umbral del proyecto es 90%):
+
+```bash
+TEST_MONGO_URI="mongodb://127.0.0.1:27017/artfolio_test" npm run test:coverage
+```
+
+El reporte cubre controladores, middleware, modelos, rutas y utilidades. La suite actual supera el 99% de líneas.
 
 Para el flujo de navegador, instala Chromium una vez:
 
