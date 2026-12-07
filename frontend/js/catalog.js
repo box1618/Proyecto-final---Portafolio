@@ -18,12 +18,21 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+function toneFor(text) {
+  const value = String(text || "");
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) % 997;
+  }
+  return (hash % 4) + 1;
+}
+
 function createServiceCard(service) {
   const card = document.createElement("a");
   card.className = "commission-card";
   card.href = `pages/service.html?slug=${encodeURIComponent(service.slug)}`;
 
-  const art = makeElement("div", "commission-art");
+  const art = makeElement("div", `commission-art tone-${toneFor(service.slug)}`);
   art.setAttribute("aria-hidden", "true");
   if (service.images[0]) {
     const image = document.createElement("img");
@@ -32,6 +41,7 @@ function createServiceCard(service) {
     image.loading = "lazy";
     art.append(image);
   }
+  art.append(makeElement("span", "commission-art-label", service.category));
 
   const info = makeElement("div", "commission-info");
   const titleRow = makeElement("div", "commission-title-row");

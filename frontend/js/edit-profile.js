@@ -52,6 +52,7 @@ async function loadEditableProfile() {
       return;
     }
 
+    Artfolio.setStoredUser(profile);
     document.getElementById("edit-name").value = profile.name;
     document.getElementById("edit-handle").value = profile.handle;
     document.getElementById("edit-title").value = profile.artistTitle;

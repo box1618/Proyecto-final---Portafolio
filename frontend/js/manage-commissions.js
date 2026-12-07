@@ -193,6 +193,7 @@ async function loadCommissions() {
       throw new Error("La respuesta de solicitudes no tiene un formato válido.");
     }
 
+    Artfolio.setStoredUser(profileResult.user);
     commissions = commissionsResult.commissions;
     updateSummary();
     renderCommissions();
@@ -215,11 +216,6 @@ async function loadCommissions() {
 
 filterButtons.forEach((button) => {
   button.addEventListener("click", () => updateFilter(button.dataset.filter));
-});
-
-document.querySelector("#logout-button").addEventListener("click", () => {
-  Artfolio.clearToken();
-  window.location.assign("login.html");
 });
 
 loadCommissions();

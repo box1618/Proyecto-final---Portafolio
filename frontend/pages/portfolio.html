@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../css/styles.css">
 </head>
-<body>
+<body data-base="../">
   <header class="navbar">
     <a class="logo" href="../index.html">Artfolio <span>Studio</span></a>
     <nav class="nav-links" aria-label="Navegación principal">
@@ -16,11 +16,10 @@
       <a class="active" href="portfolio.html" aria-current="page">Portafolio</a>
       <a href="../index.html#about">Sobre mí</a>
     </nav>
-    <a href="login.html" class="btn-portal">Iniciar sesión <i class="fa-solid fa-user"></i></a>
+    <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main class="portfolio-page">
-    <div class="availability"><span class="availability-dot"></span> Disponible para nuevos proyectos</div>
     <nav class="profile-tabs" aria-label="Secciones del perfil">
       <a href="../index.html">Comisiones</a>
       <a class="selected" href="portfolio.html" aria-current="page">Portafolio</a>
@@ -32,8 +31,7 @@
     </section>
     <section class="portfolio-grid" aria-label="Proyectos destacados">
       <a class="portfolio-work" href="service.html?slug=concept-art">
-        <div class="work-art concept-art-preview" aria-hidden="true">
-        </div>
+        <div class="work-art concept-art-preview" aria-hidden="true"></div>
         <div class="work-copy">
           <div>
             <h2>Neo-Kyoto: distrito sumergido</h2>
@@ -43,8 +41,7 @@
         </div>
       </a>
       <a class="portfolio-work" href="service.html?slug=dibujo-renderizado">
-        <div class="work-art three-d-preview" aria-hidden="true">
-        </div>
+        <div class="work-art three-d-preview" aria-hidden="true"></div>
         <div class="work-copy">
           <div>
             <h2>Aura: guardián del abismo</h2>
@@ -54,8 +51,7 @@
         </div>
       </a>
       <a class="portfolio-work" href="service.html?slug=animacion-2d">
-        <div class="work-art animation-preview" aria-hidden="true">
-        </div>
+        <div class="work-art animation-preview" aria-hidden="true"></div>
         <div class="work-copy">
           <div>
             <h2>Secuencia de combate</h2>
@@ -79,5 +75,8 @@
     <p>Arte digital, mundos e historias.</p>
     <p>© 2026 Artfolio Studio</p>
   </footer>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/session-ui.js"></script>
 </body>
 </html>

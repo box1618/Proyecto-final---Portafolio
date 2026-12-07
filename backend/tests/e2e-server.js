@@ -1,5 +1,6 @@
 process.env.JWT_SECRET = "e2e-test-secret-with-at-least-32-characters";
 process.env.PORT = "3000";
+process.env.ALLOW_ORIGIN = "http://127.0.0.1:5500,http://localhost:5500";
 
 const bcrypt = require("bcrypt");
 const express = require("express");
@@ -52,6 +53,12 @@ async function start() {
       price: 40,
       deliveryDays: 3,
       included: "One deliverable"
+    }, {
+      name: "Extended",
+      description: "Extended package",
+      price: 65,
+      deliveryDays: 5,
+      included: "Two deliverables"
     }],
     active: true,
     displayOrder: 0

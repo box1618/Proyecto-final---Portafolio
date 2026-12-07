@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body data-base="">
   <header class="navbar">
     <a class="logo" href="index.html">Artfolio <span>Studio</span></a>
     <nav class="nav-links" aria-label="Navegación principal">
@@ -16,7 +16,7 @@
       <a href="pages/portfolio.html">Portafolio</a>
       <a href="index.html#about">Sobre mí</a>
     </nav>
-    <a href="pages/login.html" class="btn-portal">Iniciar sesión <i class="fa-solid fa-user"></i></a>
+    <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main>
@@ -42,7 +42,6 @@
       </aside>
 
       <div class="profile-main">
-        <div class="availability"><span class="availability-dot"></span> Disponible para nuevos proyectos</div>
         <nav class="profile-tabs" aria-label="Secciones del perfil">
           <a class="selected" href="index.html" aria-current="page">Comisiones <span id="service-count">0</span></a>
           <a href="pages/portfolio.html">Portafolio</a>
@@ -73,6 +72,7 @@
   </footer>
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/session-ui.js"></script>
   <script src="js/profile.js"></script>
   <script src="js/catalog.js"></script>
 </body>

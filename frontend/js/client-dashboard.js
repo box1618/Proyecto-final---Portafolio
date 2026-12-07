@@ -136,6 +136,7 @@ async function loadClientDashboard() {
       throw new Error("La respuesta de solicitudes no tiene un formato válido.");
     }
 
+    Artfolio.setStoredUser(profileResult.user);
     document.querySelector("#client-name").textContent = profileResult.user.name;
     document.querySelector("#client-email").textContent = profileResult.user.email;
     clientProfile = {
@@ -198,8 +199,13 @@ clientProfileForm.addEventListener("submit", async (event) => {
     };
     document.querySelector("#client-name").textContent = result.user.name;
     updateClientAvatar(result.user.name, result.user.avatarUrl);
+    Artfolio.setStoredUser(result.user);
     Artfolio.showStatus(clientProfileStatus, "Perfil actualizado.", "success");
   } catch (error) {
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("client-dashboard.html");
+      return;
+    }
     Artfolio.showStatus(
       clientProfileStatus,
       error instanceof Error ? error.message : "No se pudo guardar tu perfil.",
@@ -233,6 +239,10 @@ avatarFileInput.addEventListener("change", async () => {
     updateClientAvatar(document.querySelector("#profile-name").value.trim(), result.avatarUrl);
     Artfolio.showStatus(clientProfileStatus, "Foto de perfil actualizada.", "success");
   } catch (error) {
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("client-dashboard.html");
+      return;
+    }
     Artfolio.showStatus(
       clientProfileStatus,
       error instanceof Error ? error.message : "No se pudo actualizar la foto.",
@@ -247,11 +257,6 @@ editClientProfileButton.addEventListener("click", () => toggleClientProfile());
 
 filterButtons.forEach((button) => {
   button.addEventListener("click", () => updateFilter(button.dataset.filter));
-});
-
-document.querySelector("#logout-button").addEventListener("click", () => {
-  Artfolio.clearToken();
-  window.location.assign("login.html");
 });
 
 loadClientDashboard();

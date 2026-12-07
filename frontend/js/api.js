@@ -1,6 +1,8 @@
 window.Artfolio = (() => {
   const baseUrl = window.ARTFOLIO_CONFIG.apiBaseUrl.replace(/\/$/, "");
   const tokenKey = "artfolioToken";
+  const userKey = "artfolioUser";
+  const expiredKey = "artfolioSessionExpired";
 
   class ApiError extends Error {
     constructor(message, status, data) {
@@ -15,14 +17,55 @@ window.Artfolio = (() => {
     return sessionStorage.getItem(tokenKey) || localStorage.getItem(tokenKey);
   }
 
-  function clearToken() {
-    localStorage.removeItem(tokenKey);
-    sessionStorage.removeItem(tokenKey);
+  function getStoredUser() {
+    try {
+      return JSON.parse(sessionStorage.getItem(userKey) || localStorage.getItem(userKey) || "null");
+    } catch {
+      return null;
+    }
   }
 
-  function setToken(token, remember) {
+  function setStoredUser(user) {
+    if (!user) return;
+    const storage = sessionStorage.getItem(tokenKey) ? sessionStorage : localStorage;
+    if (!storage.getItem(tokenKey)) return;
+    storage.setItem(userKey, JSON.stringify(user));
+  }
+
+  function clearToken() {
+    [localStorage, sessionStorage].forEach((storage) => {
+      storage.removeItem(tokenKey);
+      storage.removeItem(userKey);
+    });
+  }
+
+  function setToken(token, remember, user) {
     clearToken();
-    (remember ? localStorage : sessionStorage).setItem(tokenKey, token);
+    const storage = remember ? localStorage : sessionStorage;
+    storage.setItem(tokenKey, token);
+    if (user) storage.setItem(userKey, JSON.stringify(user));
+  }
+
+  function markSessionExpired() {
+    try {
+      sessionStorage.setItem(expiredKey, "1");
+    } catch {
+      // Storage can be unavailable in private modes; the session is cleared anyway.
+    }
+  }
+
+  function consumeSessionExpired() {
+    const expired = sessionStorage.getItem(expiredKey) === "1";
+    sessionStorage.removeItem(expiredKey);
+    return expired;
+  }
+
+  function isArtist(user) {
+    return Boolean(user) && ["artist", "admin"].includes(user.role);
+  }
+
+  function dashboardPath(user) {
+    return isArtist(user) ? "manage-commissions.html" : "client-dashboard.html";
   }
 
   function goToLogin(returnTo) {
@@ -115,11 +158,19 @@ window.Artfolio = (() => {
     }
 
     if (!response.ok) {
-      throw new ApiError(
+      const error = new ApiError(
         data.error || data.message || "No se pudo completar la solicitud.",
         response.status,
         data
       );
+
+      if (response.status === 401 && token && token === getToken()) {
+        error.expired = true;
+        markSessionExpired();
+        clearToken();
+      }
+
+      throw error;
     }
 
     return data;
@@ -129,8 +180,13 @@ window.Artfolio = (() => {
     baseUrl,
     ApiError,
     getToken,
+    getStoredUser,
+    setStoredUser,
     setToken,
     clearToken,
+    consumeSessionExpired,
+    isArtist,
+    dashboardPath,
     goToLogin,
     showStatus,
     getInitials,
