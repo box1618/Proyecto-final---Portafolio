@@ -4,8 +4,28 @@ const detailContent = document.querySelector("#service-content");
 const packageOptions = document.querySelector("#package-options");
 const requestStatus = document.querySelector("#request-status");
 const requestButton = document.querySelector("#submit-commission");
+const sessionNote = document.querySelector("#request-session-note");
 let currentService = null;
 let selectedPackage = null;
+let submitting = false;
+
+function toneFor(text) {
+  const value = String(text || "");
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) % 997;
+  }
+  return (hash % 4) + 1;
+}
+
+function updateRequestAccess() {
+  const signedIn = Boolean(Artfolio.getToken());
+  requestButton.textContent = signedIn ? "Solicitar comisión" : "Iniciar sesión y solicitar";
+  sessionNote.hidden = signedIn;
+  sessionNote.textContent = signedIn
+    ? ""
+    : "Necesitas una cuenta para enviar tu solicitud. Te llevaremos al acceso y volveremos a esta ficha.";
+}
 
 function selectPackage(packageData) {
   selectedPackage = packageData;
@@ -50,9 +70,12 @@ function renderService(service) {
     document.querySelector("#service-rules").append(item);
   });
 
+  const gallery = document.querySelector(".gallery");
   const mainImage = document.querySelector("#main-image");
   const thumbnails = document.querySelector("#image-thumbnails");
+  gallery.querySelector(".main-image-art")?.remove();
   thumbnails.replaceChildren();
+
   if (service.images.length) {
     mainImage.src = service.images[0];
     mainImage.alt = `${service.title} - imagen de muestra`;
@@ -76,10 +99,13 @@ function renderService(service) {
     });
   } else {
     mainImage.hidden = true;
-    const placeholder = document.createElement("p");
-    placeholder.className = "image-placeholder";
-    placeholder.textContent = "El artista todavía no ha agregado imágenes.";
-    thumbnails.append(placeholder);
+    const art = document.createElement("div");
+    art.className = `main-image-art tone-${toneFor(service.category)}`;
+    art.setAttribute("aria-hidden", "true");
+    const artLabel = document.createElement("span");
+    artLabel.textContent = service.category;
+    art.append(artLabel);
+    gallery.prepend(art);
   }
 
   packageOptions.replaceChildren();
@@ -106,6 +132,7 @@ function renderService(service) {
 
   detailStatus.hidden = true;
   detailContent.hidden = false;
+  updateRequestAccess();
 }
 
 async function loadService() {
@@ -131,7 +158,7 @@ async function loadService() {
 document.querySelector("#commission-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  if (!form.reportValidity() || !currentService || !selectedPackage) return;
+  if (submitting || !form.reportValidity() || !currentService || !selectedPackage) return;
 
   if (!Artfolio.getToken()) {
     const returnTo = `service.html?slug=${encodeURIComponent(currentService.slug)}`;
@@ -139,6 +166,7 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
     return;
   }
 
+  submitting = true;
   requestButton.disabled = true;
   Artfolio.showStatus(requestStatus, "Enviando solicitud...", "");
   try {
@@ -156,7 +184,6 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
       "success"
     );
     form.reset();
-    requestButton.disabled = true;
   } catch (error) {
     if (error && error.status === 401) {
       const returnTo = `service.html?slug=${encodeURIComponent(currentService.slug)}`;
@@ -168,8 +195,11 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
       error instanceof Error ? error.message : "No se pudo enviar la solicitud.",
       "error"
     );
+  } finally {
+    submitting = false;
     requestButton.disabled = false;
   }
 });
 
+updateRequestAccess();
 void loadService();

@@ -7,14 +7,24 @@ test("edit controls are hidden for visitors", async ({ page }) => {
   await expect(page.locator("#manage-requests-button")).toBeHidden();
 });
 
-test("admin signs in to the artist storefront instead of the client dashboard", async ({ page }) => {
+test("admin signs in to the artist panel instead of the client dashboard", async ({ page }) => {
   await page.route("**/api/users/login", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({
-      user: { id: "admin-test", role: "admin" },
+      user: { id: "admin-test", name: "Admin Test", role: "admin" },
       token: "admin-test-token"
     })
+  }));
+  await page.route("**/api/users/me", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ user: { id: "admin-test", name: "Admin Test", role: "admin" } })
+  }));
+  await page.route("**/api/commissions", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ commissions: [] })
   }));
 
   await page.goto("/pages/login.html?returnTo=client-dashboard.html");
@@ -22,7 +32,36 @@ test("admin signs in to the artist storefront instead of the client dashboard", 
   await page.locator("#password").fill("Example-pass1");
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
 
-  await expect(page).toHaveURL(/index\.html$/);
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+  await expect(page.locator(".session-nav")).toContainText("Panel de artista");
+});
+
+test("login reveals the password and explains account recovery", async ({ page }) => {
+  await page.goto("/pages/login.html");
+  await page.locator("#password").fill("Example-pass1");
+
+  await page.getByRole("button", { name: "Mostrar contraseña" }).click();
+  await expect(page.locator("#password")).toHaveAttribute("type", "text");
+  await expect(page.getByRole("button", { name: "Ocultar contraseña" })).toBeVisible();
+
+  await page.getByRole("button", { name: "¿Olvidaste tu contraseña?" }).click();
+  await expect(page.locator("#auth-status")).toContainText("hola@artfolio.studio");
+});
+
+test("the session header follows the signed-in artist and logout clears it", async ({ page }) => {
+  await page.goto("/pages/login.html");
+  await page.locator("#email").fill("e2e-artist@example.test");
+  await page.locator("#password").fill("e2e-artist-password");
+  await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+  await expect(page.locator(".session-nav")).toContainText("Panel de artista");
+
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL(/login\.html$/);
+
+  await page.goto("/index.html");
+  await expect(page.locator(".session-nav")).toContainText("Iniciar sesión");
+  await expect(page.locator(".session-nav")).not.toContainText("Cerrar sesión");
 });
 
 test("artist can create a service that is published in the public catalog", async ({ page }) => {
@@ -30,10 +69,8 @@ test("artist can create a service that is published in the public catalog", asyn
   await page.locator("#email").fill("e2e-artist@example.test");
   await page.locator("#password").fill("e2e-artist-password");
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
-  await expect(page).toHaveURL(/index\.html$/);
-  await expect(page.locator("#manage-services-button")).toBeVisible();
-  await expect(page.locator("#manage-requests-button")).toBeVisible();
-  await page.locator("#manage-services-button").click();
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+  await page.getByRole("link", { name: "Servicios", exact: true }).click();
   await expect(page).toHaveURL(/manage-services\.html$/);
   await expect(page.locator(".service-item")).toContainText("E2E Starter Service");
 
@@ -118,9 +155,6 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
   await page.locator("#email").fill("e2e-artist@example.test");
   await page.locator("#password").fill("e2e-artist-password");
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
-  await expect(page).toHaveURL(/index\.html$/);
-
-  await page.locator("#manage-requests-button").click();
   await expect(page).toHaveURL(/manage-commissions\.html$/);
 
   const card = page.locator(".order-card").filter({ hasText: "E2E Starter Service" });

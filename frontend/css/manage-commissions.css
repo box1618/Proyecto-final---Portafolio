@@ -1,50 +1,58 @@
 .commission-brief {
-  margin-top: 9px;
+  max-width: 62ch;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
   color: var(--muted);
   font-size: 11px;
-  line-height: 1.55;
+  line-height: 1.6;
   white-space: pre-line;
 }
 
 .commission-actions {
   display: grid;
-  min-width: 160px;
-  gap: 7px;
+  min-width: 170px;
+  gap: 8px;
 }
 
 .commission-actions label {
   display: grid;
-  gap: 4px;
+  gap: 5px;
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
 
 .status-select {
-  min-height: 34px;
-  padding: 6px 9px;
+  min-height: 38px;
+  padding: 7px 10px;
   border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #1a1a23;
+  border-radius: 2px;
+  outline: none;
+  background: var(--paper);
   color: var(--ink);
   font: inherit;
   font-size: 11px;
 }
 
+.status-select:focus { border-color: var(--accent); }
+
 .status-button {
-  min-height: 34px;
-  padding: 7px 11px;
-  border: 0;
-  border-radius: 7px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
   background: var(--accent);
-  color: white;
-  font: 650 11px/1.2 Inter, system-ui, sans-serif;
+  color: var(--paper-soft);
+  font: 700 10px/1.2 var(--font-body);
+  letter-spacing: .1em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
-.status-button:hover {
-  background: #6354db;
-}
+.status-button:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
 
 .status-button:disabled {
   opacity: .5;
@@ -54,18 +62,12 @@
 .commission-message {
   color: var(--muted);
   font-size: 10px;
+  line-height: 1.5;
 }
 
-.commission-message.error {
-  color: #ff9a9a;
-}
-
-.commission-message.success {
-  color: var(--green);
-}
+.commission-message.error { color: var(--danger); }
+.commission-message.success { color: var(--success); }
 
 @media (max-width: 640px) {
-  .commission-actions {
-    min-width: 0;
-  }
+  .commission-actions { min-width: 0; }
 }

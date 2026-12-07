@@ -36,12 +36,14 @@ function updateProfileBanner(bannerUrl) {
 async function loadProfile() {
   const token = Artfolio.getToken();
   let profile = null;
-  let selfProfile = null;
+  let selfProfile = Artfolio.getStoredUser();
 
   if (token) {
     try {
       selfProfile = (await Artfolio.request("/users/me")).user;
-    } catch {
+      Artfolio.setStoredUser(selfProfile);
+    } catch (error) {
+      if (error && error.status === 401) selfProfile = null;
       // The public fallback remains visible if the session cannot be validated.
     }
   }

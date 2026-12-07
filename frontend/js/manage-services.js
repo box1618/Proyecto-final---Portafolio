@@ -158,9 +158,10 @@ async function authorizeArtist() {
   try {
     const result = await Artfolio.request("/users/me");
     if (!["admin", "artist"].includes(result.user?.role)) {
-      window.location.replace("../index.html");
+      window.location.replace("client-dashboard.html");
       return false;
     }
+    Artfolio.setStoredUser(result.user);
     return true;
   } catch (error) {
     if (error && error.status === 401) {
@@ -200,6 +201,10 @@ imageFiles.addEventListener("change", async () => {
     renderImages();
     Artfolio.showStatus(editorStatus, "Imágenes subidas. Guarda el servicio para publicar los cambios.", "success");
   } catch (error) {
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("manage-services.html");
+      return;
+    }
     Artfolio.showStatus(editorStatus, error instanceof Error ? error.message : "No se pudieron subir las imágenes.", "error");
   } finally {
     uploadingImages = false;
@@ -252,6 +257,10 @@ serviceForm.addEventListener("submit", async (event) => {
     resetEditor();
     Artfolio.showStatus(editorStatus, "Servicio guardado y catálogo actualizado.", "success");
   } catch (error) {
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("manage-services.html");
+      return;
+    }
     Artfolio.showStatus(editorStatus, error instanceof Error ? error.message : "No se pudo guardar el servicio.", "error");
   } finally {
     saveButton.disabled = false;
@@ -268,6 +277,10 @@ async function initializeManager() {
     resetEditor();
     await loadServices();
   } catch (error) {
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("manage-services.html");
+      return;
+    }
     Artfolio.showStatus(listStatus, error instanceof Error ? error.message : "No se pudo cargar el panel.", "error");
   }
 }

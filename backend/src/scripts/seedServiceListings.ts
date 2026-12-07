@@ -14,7 +14,7 @@ const initialServices = [
       'Comparte una descripción de la idea y las referencias disponibles.',
       'El uso comercial debe acordarse antes de iniciar el trabajo.'
     ],
-    images: ['/images/cat.jpg'],
+    images: [],
     packages: [
       { name: 'Boceto', description: 'Para explorar una idea.', price: 80, deliveryDays: 3, included: '1 thumbnail a color y 1 revisión' },
       { name: 'Estándar', description: 'Entorno completo con color y luz.', price: 240, deliveryDays: 7, included: 'Escena completa, 2 revisiones y PSD' },
@@ -32,7 +32,7 @@ const initialServices = [
       'Comparte referencias visuales y el uso previsto de la obra.',
       'El uso comercial debe acordarse antes de iniciar el trabajo.'
     ],
-    images: ['/images/cat.jpg'],
+    images: [],
     packages: [
       { name: 'Boceto', description: 'Un boceto de personaje u objeto.', price: 150, deliveryDays: 5, included: 'Boceto definido y 1 revisión' },
       { name: 'Ilustración', description: 'Una ilustración a color con acabado renderizado.', price: 450, deliveryDays: 12, included: 'Personaje a color y 2 revisiones' },
@@ -50,7 +50,7 @@ const initialServices = [
       'Indica la duración y formato deseados en tu solicitud.',
       'El uso comercial debe acordarse antes de iniciar el trabajo.'
     ],
-    images: ['/images/cat.jpg'],
+    images: [],
     packages: [
       { name: 'Loop', description: 'Perfecto para redes y avatares.', price: 120, deliveryDays: 4, included: 'Loop de 3 s, 1 revisión, GIF y MP4' },
       { name: 'Secuencia', description: 'Combate, personaje o escena corta.', price: 380, deliveryDays: 10, included: 'Hasta 8 s, 2 revisiones, MP4 HD' },
