@@ -53,6 +53,12 @@ async function start() {
       price: 40,
       deliveryDays: 3,
       included: "One deliverable"
+    }, {
+      name: "Extended",
+      description: "Extended package",
+      price: 65,
+      deliveryDays: 5,
+      included: "Two deliverables"
     }],
     active: true,
     displayOrder: 0

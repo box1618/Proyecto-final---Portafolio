@@ -2,6 +2,14 @@ const authForm = document.querySelector("[data-auth-form]");
 const authStatus = document.querySelector("#auth-status");
 const authParams = new URLSearchParams(window.location.search);
 const RETURN_PATH = /^(?:client-dashboard\.html|edit-profile\.html|service\.html|manage-commissions\.html|manage-services\.html)(?:\?.*)?$/;
+const returnPath = validReturnPath();
+const authSwitch = document.querySelector("[data-auth-switch]");
+
+if (authSwitch && returnPath) {
+  const href = new URL(authSwitch.href);
+  href.searchParams.set("returnTo", returnPath);
+  authSwitch.href = href.href;
+}
 
 function validReturnPath() {
   const returnTo = authParams.get("returnTo");
@@ -9,7 +17,7 @@ function validReturnPath() {
 }
 
 function destinationFor(user) {
-  const returnTo = validReturnPath();
+  const returnTo = returnPath;
   if (returnTo) {
     if (user.role === "client" && /^(?:client-dashboard\.html|service\.html)/.test(returnTo)) {
       return returnTo;
@@ -135,7 +143,9 @@ authForm.addEventListener("submit", async (event) => {
     });
 
     if (mode === "register") {
-      window.location.assign("login.html?registered=1");
+      const params = new URLSearchParams({ registered: "1" });
+      if (returnPath) params.set("returnTo", returnPath);
+      window.location.assign(`login.html?${params}`);
       return;
     }
 

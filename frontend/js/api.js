@@ -27,7 +27,7 @@ window.Artfolio = (() => {
 
   function setStoredUser(user) {
     if (!user) return;
-    const storage = localStorage.getItem(tokenKey) ? localStorage : sessionStorage;
+    const storage = sessionStorage.getItem(tokenKey) ? sessionStorage : localStorage;
     if (!storage.getItem(tokenKey)) return;
     storage.setItem(userKey, JSON.stringify(user));
   }
@@ -164,7 +164,7 @@ window.Artfolio = (() => {
         data
       );
 
-      if (response.status === 401 && token) {
+      if (response.status === 401 && token && token === getToken()) {
         error.expired = true;
         markSessionExpired();
         clearToken();

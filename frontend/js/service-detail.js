@@ -5,6 +5,7 @@ const packageOptions = document.querySelector("#package-options");
 const requestStatus = document.querySelector("#request-status");
 const requestButton = document.querySelector("#submit-commission");
 const sessionNote = document.querySelector("#request-session-note");
+const requestDescription = document.querySelector("#commission-message");
 let currentService = null;
 let selectedPackage = null;
 let submitting = false;
@@ -20,11 +21,44 @@ function toneFor(text) {
 
 function updateRequestAccess() {
   const signedIn = Boolean(Artfolio.getToken());
+  requestButton.formNoValidate = !signedIn;
   requestButton.textContent = signedIn ? "Solicitar comisión" : "Iniciar sesión y solicitar";
   sessionNote.hidden = signedIn;
   sessionNote.textContent = signedIn
     ? ""
     : "Necesitas una cuenta para enviar tu solicitud. Te llevaremos al acceso y volveremos a esta ficha.";
+}
+
+function draftKey(slug) {
+  return `artfolioCommissionDraft:${slug}`;
+}
+
+function saveDraft() {
+  if (!currentService || !selectedPackage) return;
+  sessionStorage.setItem(draftKey(currentService.slug), JSON.stringify({
+    packageId: selectedPackage.id,
+    description: requestDescription.value
+  }));
+}
+
+function restoreDraft(service) {
+  const key = draftKey(service.slug);
+  const saved = sessionStorage.getItem(key);
+  if (!saved) return;
+  sessionStorage.removeItem(key);
+  try {
+    const draft = JSON.parse(saved);
+    const savedPackage = service.packages.find((item) => item.id === draft?.packageId);
+    if (savedPackage) selectPackage(savedPackage);
+    if (typeof draft?.description === "string") requestDescription.value = draft.description;
+  } catch {
+    // An unreadable draft should not prevent the service from loading.
+  }
+}
+
+function signInToContinue() {
+  saveDraft();
+  Artfolio.goToLogin(`service.html?slug=${encodeURIComponent(currentService.slug)}`);
 }
 
 function selectPackage(packageData) {
@@ -130,6 +164,7 @@ function renderService(service) {
     if (index === 0) selectPackage(packageData);
   });
 
+  restoreDraft(service);
   detailStatus.hidden = true;
   detailContent.hidden = false;
   updateRequestAccess();
@@ -158,13 +193,13 @@ async function loadService() {
 document.querySelector("#commission-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  if (submitting || !form.reportValidity() || !currentService || !selectedPackage) return;
+  if (submitting || !currentService || !selectedPackage) return;
 
   if (!Artfolio.getToken()) {
-    const returnTo = `service.html?slug=${encodeURIComponent(currentService.slug)}`;
-    window.location.assign(`login.html?returnTo=${encodeURIComponent(returnTo)}`);
+    signInToContinue();
     return;
   }
+  if (!form.reportValidity()) return;
 
   submitting = true;
   requestButton.disabled = true;
@@ -175,7 +210,7 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
       body: {
         listingId: currentService.id,
         packageId: selectedPackage.id,
-        description: document.querySelector("#commission-message").value.trim()
+        description: requestDescription.value.trim()
       }
     });
     Artfolio.showStatus(
@@ -186,8 +221,7 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
     form.reset();
   } catch (error) {
     if (error && error.status === 401) {
-      const returnTo = `service.html?slug=${encodeURIComponent(currentService.slug)}`;
-      Artfolio.goToLogin(returnTo);
+      signInToContinue();
       return;
     }
     Artfolio.showStatus(
@@ -201,5 +235,6 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
   }
 });
 
+window.addEventListener("artfolio:shared-session-change", saveDraft);
 updateRequestAccess();
 void loadService();

@@ -60,6 +60,13 @@
   }
 
   const token = Artfolio.getToken();
+  window.addEventListener("storage", (event) => {
+    if (event.storageArea !== localStorage || Artfolio.getToken() === token) return;
+    // Re-run each page's access checks before displaying the new session.
+    window.dispatchEvent(new Event("artfolio:shared-session-change"));
+    window.location.reload();
+  });
+
   if (!token) {
     render(null);
     return;
