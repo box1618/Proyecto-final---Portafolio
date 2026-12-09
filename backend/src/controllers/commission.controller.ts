@@ -1,9 +1,12 @@
 //controlador para manejar las solicitudes de comisión entre clientes y artistas
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
+import { v2 as cloudinary } from 'cloudinary';
 import { CommissionModel, type ICommission } from '../models/Commission';
 import { ServiceListingModel } from '../models/ServiceListing';
 import { UserModel } from '../models/User';
+import { getCloudinaryConfig } from '../conf/env';
+import { HttpError } from '../utils/httpError';
 import { toCommissionDto } from '../utils/serializers';
 import { findStudioArtist } from '../utils/studioArtist';
 
@@ -163,6 +166,91 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
 
   return res.status(200).json({
     message: 'Estado de la comisión actualizado.',
+    commission: toCommissionDto(commission.toObject())
+  });
+};
+
+function uploadDeliveryImage(buffer: Buffer): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: 'artfolio/deliveries', resource_type: 'image' },
+      (error, result) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        if (!result?.secure_url) {
+          reject(new Error('Cloudinary no devolvió una URL segura para la entrega.'));
+          return;
+        }
+        resolve(result.secure_url);
+      }
+    );
+    stream.end(buffer);
+  });
+}
+
+export const deliverCommission = async (req: Request, res: Response) => {
+  const commissionId = req.params.id;
+  if (typeof commissionId !== 'string' || !Types.ObjectId.isValid(commissionId)) {
+    return res.status(400).json({ error: 'El identificador de comisión no es válido.' });
+  }
+
+  const cloudinaryConfig = getCloudinaryConfig();
+  if (!cloudinaryConfig) {
+    return res.status(503).json({
+      error: 'El envío de obra requiere CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.'
+    });
+  }
+
+  const file = req.file;
+  if (!file) {
+    return res.status(400).json({ error: 'Selecciona la imagen de la obra que quieres enviar.' });
+  }
+
+  const rawMessage = (req.body as Record<string, unknown> | undefined)?.message;
+  const message = typeof rawMessage === 'string' ? rawMessage.trim() : '';
+  if (message.length > 500) {
+    return res.status(400).json({ error: 'El mensaje para el cliente debe tener máximo 500 caracteres.' });
+  }
+
+  const role = res.locals.userRole as 'artist' | 'admin';
+  const filter = role === 'admin'
+    ? { _id: commissionId }
+    : { _id: commissionId, artistId: res.locals.userId };
+
+  const commission = await CommissionModel.findOne(filter);
+  if (!commission) {
+    return res.status(404).json({ error: 'No se encontró una comisión asignada a esta cuenta.' });
+  }
+  if (commission.status === 'pending' || commission.status === 'rejected') {
+    return res.status(400).json({
+      error: 'Acepta la solicitud antes de enviar el trabajo al cliente.'
+    });
+  }
+
+  cloudinary.config({
+    cloud_name: cloudinaryConfig.cloudName,
+    api_key: cloudinaryConfig.apiKey,
+    api_secret: cloudinaryConfig.apiSecret
+  });
+
+  let imageUrl: string;
+  try {
+    imageUrl = await uploadDeliveryImage(file.buffer);
+  } catch {
+    throw new HttpError(502, 'No se pudo subir la obra a Cloudinary.');
+  }
+
+  commission.delivery = {
+    imageUrl,
+    message: message || undefined,
+    deliveredAt: new Date()
+  };
+  await commission.save();
+
+  return res.status(200).json({
+    message: 'Trabajo enviado al cliente.',
     commission: toCommissionDto(commission.toObject())
   });
 };
