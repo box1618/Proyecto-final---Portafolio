@@ -208,7 +208,7 @@ function renderService(service) {
   thumbnails.replaceChildren();
 
   if (service.images.length) {
-    mainImage.src = service.images[0];
+    mainImage.src = Artfolio.mediaUrl(service.images[0]);
     mainImage.alt = `${service.title} - imagen de muestra`;
     mainImage.hidden = false;
     service.images.forEach((url, index) => {
@@ -217,11 +217,11 @@ function renderService(service) {
       button.type = "button";
       button.setAttribute("aria-label", `Ver imagen ${index + 1}`);
       const image = document.createElement("img");
-      image.src = url;
+      image.src = Artfolio.mediaUrl(url);
       image.alt = "";
       button.append(image);
       button.addEventListener("click", () => {
-        mainImage.src = url;
+        mainImage.src = Artfolio.mediaUrl(url);
         mainImage.alt = `${service.title} - imagen ${index + 1}`;
         thumbnails.querySelectorAll(".thumbnail-button").forEach((item) => item.classList.remove("selected"));
         button.classList.add("selected");

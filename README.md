@@ -22,7 +22,7 @@ index.html (catálogo)
 | **Backend** | Node.js, Express 5, TypeScript |
 | **Base de datos** | MongoDB con Mongoose |
 | **Autenticación** | bcrypt + JSON Web Token (JWT) |
-| **Imágenes** | Cloudinary + multer |
+| **Imágenes** | MongoDB + multer + Sharp; Cloudinary opcional |
 | **Pruebas** | `node:test`, Playwright, GitHub Actions |
 
 ---
@@ -208,7 +208,7 @@ Roles `client`, `artist` y `admin`. Se puede registrar una cuenta de cliente o a
 4. **El backend calcula el precio.** `createCommission` busca el servicio y el paquete en MongoDB, toma `selectedPackage.price` y lo guarda como `budget`. El precio que mande el navegador se ignora.
 5. **El cliente sigue el estado** en `client-dashboard.html` con `GET /api/commissions`, que solo devuelve sus propias comisiones.
 6. **El artista las gestiona** en `manage-commissions.html`: una solicitud pendiente se acepta o rechaza. Una aceptada puede pasar a en progreso. Rechazada y completada son estados finales.
-7. **El artista entrega la obra** desde la misma tarjeta. La imagen se guarda de forma privada en Cloudinary. El artista puede completar la comisión después de entregar la obra; el cliente la ve en `client-dashboard.html`.
+7. **El artista entrega la obra** desde la misma tarjeta. La imagen se guarda de forma privada en MongoDB por defecto. El artista puede completar la comisión después de entregar la obra; el cliente la ve en `client-dashboard.html`.
 
 ---
 
@@ -232,7 +232,7 @@ Roles `client`, `artist` y `admin`. Se puede registrar una cuenta de cliente o a
 
 - Node.js 22 o superior.
 - MongoDB local o una cadena de conexión de MongoDB Atlas.
-- Una cuenta de Cloudinary solo si vas a subir imágenes.
+- Las subidas de imágenes funcionan con la misma base de MongoDB; no necesitas una cuenta de Cloudinary.
 
 ### 2. Instalar dependencias
 
@@ -256,14 +256,15 @@ cp backend/src/.env.example backend/src/.env
 | `BCRYPT_SALT_ROUNDS` | No | Rondas de bcrypt. Por defecto `10`. |
 | `ALLOW_ORIGIN` | No | Orígenes permitidos por CORS, separados por coma. |
 | `TRUST_PROXY_HOPS` | No | Número fijo de proxies de confianza entre el cliente y el API, por defecto `0`. Si se configura, el backend debe estar accesible solo desde ese proxy. |
-| `CLOUDINARY_CLOUD_NAME` | No | Nombre del cloud de Cloudinary. |
+| `MEDIA_STORAGE` | No | `mongo` por defecto. `cloudinary` es una alternativa optativa. |
+| `CLOUDINARY_CLOUD_NAME` | No | Solo para el proveedor opcional o archivos anteriores de Cloudinary. |
 | `CLOUDINARY_API_KEY` | No | API key de Cloudinary. |
 | `CLOUDINARY_API_SECRET` | No | API secret de Cloudinary. |
 | `RESEND_API_KEY` | Para recuperación | Clave del servicio de correo. |
 | `PASSWORD_RESET_FROM` | Para recuperación | Remitente de un dominio verificado en Resend. |
 | `PUBLIC_FRONTEND_URL` | Para recuperación | URL base pública del frontend. HTTPS en producción. |
 
-En producción se bloquea CORS por defecto; si el frontend y el API viven en dominios distintos, configura `ALLOW_ORIGIN` con el origen del frontend. Sin credenciales de Cloudinary, las subidas de archivos responden con un error de configuración.
+En producción se bloquea CORS por defecto; si el frontend y el API viven en dominios distintos, configura `ALLOW_ORIGIN` con el origen del frontend. MongoDB almacena las nuevas imágenes junto con los datos de la aplicación; incluye sus colecciones en las copias de seguridad y considera su espacio al dimensionar la base.
 
 ### 4. Iniciar MongoDB (opcional con Docker)
 
@@ -285,7 +286,7 @@ El seed solo agrega los servicios que todavía no existen; no sobrescribe cambio
 
 Con una cuenta de artista ya creada, `npm run seed:portfolio -- correo@ejemplo.com` agrega cuatro obras de muestra a esa cuenta. Las reproducciones son de dominio público y proceden de The Met Open Access: [Hokusai](https://www.metmuseum.org/art/collection/search/45434), [David](https://www.metmuseum.org/art/collection/search/436105), [Bruegel](https://www.metmuseum.org/art/collection/search/435809) y [Van Gogh](https://www.metmuseum.org/art/collection/search/437984).
 
-El directorio de artistas enlaza a cada perfil y galería. Desde **Mi portafolio**, cada artista puede publicar o quitar obras de su propia galería pública. La subida de archivos usa Cloudinary; para publicar por URL no se necesitan sus credenciales. En ambos casos la galería enmarca las imágenes automáticamente.
+El directorio de artistas enlaza a cada perfil y galería. Desde **Mi portafolio**, cada artista puede subir un archivo JPG, PNG, WebP o GIF de hasta 5 MB, pegar una URL o quitar una obra. La galería enmarca las imágenes automáticamente.
 
 ### 6. Arrancar el proyecto
 
@@ -313,9 +314,9 @@ El catálogo solo publica servicios asignados a una cuenta de artista o administ
 
 1. **Credencial histórica:** el repositorio público conserva una URI antigua con credenciales en `1e8c7d7`. Revoca esa credencial en Atlas y configura una nueva en el gestor de secretos del entorno. Borrar el archivo actual o cambiar el historial no sustituye la rotación. La CI bloquea nuevos archivos `.env` versionados.
 2. **Servicios anteriores:** haz copia de seguridad de la base. `npm run migrate:service-owners -- correo-del-artista` inventaría los servicios sin dueño; repite con `--apply` solo si ese artista es el destinatario correcto. El comando no cambia propietarios existentes. Los servicios sin dueño quedan ocultos hasta asignarlos; las comisiones existentes conservan su artista.
-3. **Imágenes anteriores:** revisa `npm run migrate:commission-media` y repite con `--apply` durante una ventana sin escrituras. Convierte referencias y entregas de la cuenta configurada a Cloudinary autenticado, invalida la caché pública y actualiza MongoDB sin cambiar mensajes o fechas. Si se interrumpe, se puede repetir. Revisa manualmente los enlaces de otras cuentas o formatos que el comando no reconozca. Los archivos ya descargados no se pueden revocar. Las subidas nuevas ya son privadas.
+3. **Imágenes anteriores:** si instalaste Artfolio con Cloudinary y tienes entregas o referencias públicas, `npm run migrate:commission-media` las inventaría. Repite con `--apply` durante una ventana sin escrituras para convertirlas a Cloudinary autenticado, invalidar la caché pública y actualizar MongoDB sin cambiar mensajes o fechas. Conserva las credenciales de esa cuenta para abrir los archivos ya migrados; las nuevas subidas no las requieren. Revisa manualmente los enlaces de otras cuentas. Los archivos ya descargados no se pueden revocar.
 4. **Configuración:** ejecuta el backend con `NODE_ENV=production` y `npm run build && npm start`. Sirve el frontend con `NODE_ENV=production npm run frontend` y un proxy que enrute `/api` al backend, o configura `FRONTEND_API_BASE_URL=https://api.ejemplo.com/api`. En alojamiento de archivos estáticos sirve `frontend/` y monta `images/` bajo `/images`; configura el mismo proxy `/api`. Usa `/api/health` para comprobar el proceso y `/api/ready` para comprobar MongoDB.
-5. **Verificación externa:** antes de publicar, prueba una subida y visualización real en Cloudinary y un correo real de recuperación con el dominio de Resend verificado. Las pruebas automáticas simulan esos proveedores.
+5. **Verificación externa:** prueba una subida en la instalación final para confirmar sus límites de tamaño y conexión a MongoDB. Las pruebas automáticas suben imágenes reales sin Cloudinary. Para habilitar recuperación por correo fuera de desarrollo, configura un remitente verificado en Resend y verifica la entrega en una cuenta real.
 6. **GitHub:** un administrador del repositorio debe exigir PR y el check `validate` para `main` y `develop`, bloquear borrados y force-push, y activar la protección contra secretos si está disponible. Integra esta rama hacia `develop`; el PR de publicación es `develop` → `main` una vez verificados los datos y el despliegue.
 
 ### Scripts disponibles
@@ -393,7 +394,7 @@ El JWT se envía como `Authorization: Bearer <token>`. Dura siete días; el camb
 - **CORS:** restringido a los orígenes de `ALLOW_ORIGIN` cuando se configura.
 - **Cuerpo JSON:** máximo 32 KB.
 - **Subidas:** máximo 5 MB por archivo; un archivo por petición para avatar o banner y hasta seis para imágenes de servicio.
-- **Medios privados:** las referencias y entregas nuevas usan Cloudinary autenticado y enlaces de 15 minutos para usuarios autorizados. Si un enlace vence, se renueva al recargar el panel. Las imágenes de perfiles y galerías siguen siendo públicas.
+- **Medios privados:** las referencias y entregas nuevas se guardan como privadas en MongoDB y se abren con enlaces firmados de 15 minutos para usuarios autorizados. Si un enlace vence, se renueva al recargar el panel. Las imágenes de perfiles y galerías siguen siendo públicas.
 - **Secretos:** usa `backend/src/.env.example` como plantilla y no versiones archivos rellenados.
 
 ---

@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
-import { getCloudinaryConfig } from '../conf/env';
+import { getCloudinaryConfig, getMediaStorage } from '../conf/env';
 import { HttpError } from './httpError';
+import { MediaImageModel } from '../models/MediaImage';
+import { mongoPrivateUrl, saveMongoImage } from './mongoMedia';
 
 type Collection = 'references' | 'deliveries';
 
@@ -16,7 +18,11 @@ export function configureCommissionMedia() {
   return config;
 }
 
-export function uploadPrivateImage(buffer: Buffer, collection: Collection, owner: string): Promise<string> {
+export async function uploadPrivateImage(buffer: Buffer, collection: Collection, owner: string): Promise<string> {
+  if (getMediaStorage() === 'mongo') {
+    const { id, format } = await saveMongoImage(buffer, 'private');
+    return `mongo/artfolio/${collection}/${owner}/${id}.${format}`;
+  }
   configureCommissionMedia();
   const publicId = `artfolio/${collection}/${owner}/${randomUUID()}`;
   return new Promise((resolve, reject) => {
@@ -45,6 +51,7 @@ function splitAsset(asset: string) {
 }
 
 export function privateImageUrl(asset: string, attachment = false): string {
+  if (asset.startsWith('mongo/')) return mongoPrivateUrl(mongoAssetId(asset), attachment);
   configureCommissionMedia();
   const { publicId, format } = splitAsset(asset);
   return cloudinary.utils.private_download_url(publicId, format, {
@@ -54,11 +61,24 @@ export function privateImageUrl(asset: string, attachment = false): string {
   });
 }
 
+export function canResolvePrivateImage(asset: string): boolean {
+  return asset.startsWith('mongo/') || Boolean(getCloudinaryConfig());
+}
+
+function mongoAssetId(asset: string): string {
+  return splitAsset(asset).publicId.split('/').at(-1) ?? '';
+}
+
 export async function discardPrivateImage(asset: string): Promise<void> {
   try {
+    if (asset.startsWith('mongo/')) {
+      await MediaImageModel.deleteOne({ _id: mongoAssetId(asset), visibility: 'private' });
+      return;
+    }
+    configureCommissionMedia();
     const { publicId } = splitAsset(asset);
     await cloudinary.uploader.destroy(publicId, { type: 'authenticated', resource_type: 'image', invalidate: true });
   } catch {
-    console.error('No se pudo limpiar una imagen privada de Cloudinary.');
+    console.error('No se pudo limpiar una imagen privada.');
   }
 }

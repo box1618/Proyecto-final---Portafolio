@@ -1,4 +1,6 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { after, before, test } = require("node:test");
 const bcrypt = require("bcrypt");
 const mongoose = require("mongoose");
@@ -64,6 +66,7 @@ before(async () => {
     });
   }
   process.env.CLOUDINARY_CLOUD_NAME = "integration-cloud";
+  process.env.MEDIA_STORAGE = "cloudinary";
   process.env.CLOUDINARY_API_KEY = "integration-key";
   process.env.CLOUDINARY_API_SECRET = "integration-secret";
 
@@ -1239,4 +1242,71 @@ test("artists send the finished artwork to the client", { skip: !process.env.TES
   const completed = await patchJson(`/api/commissions/${created.id}/status`, { status: "completed" }, artistToken);
   assert.equal(completed.status, 200);
   assert.ok((await completed.json()).commission.completedAt);
+});
+
+test("MongoDB serves real public uploads and denies unsigned access to private images without Cloudinary", {
+  skip: !process.env.TEST_MONGO_URI
+}, async (t) => {
+  for (const name of ["MEDIA_STORAGE", "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"]) {
+    const previous = process.env[name];
+    delete process.env[name];
+    t.after(() => {
+      if (previous !== undefined) process.env[name] = previous;
+    });
+  }
+  const image = fs.readFileSync(path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg"));
+  const artistToken = createAuthToken(artist.id);
+  const realImage = (field) => imageForm(field, "photo.jpg", "image/jpeg", image);
+  const upload = (route, field, token, form = realImage(field)) => fetch(`${baseUrl}${route}`, {
+    method: "POST", headers: authHeaders(token), body: form
+  });
+  async function assertPublicImage(url) {
+    assert.match(url, /^\/api\/media\/public\/[0-9a-f-]+$/);
+    const response = await fetch(`${baseUrl}${url}`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /^image\/jpeg/);
+    assert.equal(response.headers.get("cross-origin-resource-policy"), "cross-origin");
+    assert.ok((await response.arrayBuffer()).byteLength > 0);
+  }
+
+  for (const [field, resultKey] of [["avatar", "avatarUrl"], ["banner", "bannerUrl"]]) {
+    const response = await upload(`/api/users/me/${field}`, field, artistToken);
+    assert.equal(response.status, 200);
+    await assertPublicImage((await response.json())[resultKey]);
+  }
+
+  const invalid = await upload("/api/services/images", "images", artistToken, imageForm("images", "bad.jpg", "image/jpeg", "not an image"));
+  assert.equal(invalid.status, 400);
+  const uploaded = await upload("/api/services/images", "images", artistToken);
+  assert.equal(uploaded.status, 201);
+  const { images } = await uploaded.json();
+  await assertPublicImage(images[0]);
+  const createdService = await postJson("/api/services", { ...validListingBody("mongo-photo-service"), images }, artistToken);
+  assert.equal(createdService.status, 201);
+  assert.deepEqual((await createdService.json()).service.images, images);
+
+  const reference = await upload("/api/commissions/references", "images", clientToken);
+  assert.equal(reference.status, 201);
+  const referenceImages = (await reference.json()).images;
+  assert.match(referenceImages[0], /^mongo\/artfolio\/references\//);
+  const created = await postJson("/api/commissions", {
+    listingId: serviceListing.id, packageId: serviceListing.packages[0].id,
+    description: "MongoDB private media", referenceImages
+  }, clientToken);
+  assert.equal(created.status, 201);
+  const { commission } = await created.json();
+  const accepted = await patchJson(`/api/commissions/${commission.id}/status`, { status: "accepted" }, artistToken);
+  assert.equal(accepted.status, 200);
+  const view = (await accepted.json()).commission;
+  const url = new URL(view.referenceImages[0], baseUrl);
+  const signed = await fetch(url);
+  assert.equal(signed.status, 200);
+  assert.equal(signed.headers.get("cache-control"), "private, no-store");
+  assert.match(signed.headers.get("content-type"), /^image\/jpeg/);
+  const download = await fetch(`${baseUrl}${view.referenceDownloads[0]}`);
+  assert.match(download.headers.get("content-disposition"), /^attachment/);
+  assert.equal((await fetch(new URL(url.pathname, baseUrl))).status, 403);
+  assert.equal((await fetch(new URL(url.pathname.replace("/private/", "/public/"), baseUrl))).status, 404);
+  url.searchParams.set("download", "1");
+  assert.equal((await fetch(url)).status, 403);
 });

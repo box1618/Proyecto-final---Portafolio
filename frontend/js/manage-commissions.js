@@ -114,11 +114,11 @@ function createDeliveryBlock(commission) {
   if (commission.delivery?.imageUrl) {
     const media = document.createElement("a");
     media.className = "delivery-media";
-    media.href = commission.delivery.imageUrl;
+    media.href = Artfolio.mediaUrl(commission.delivery.imageUrl);
     media.target = "_blank";
     media.rel = "noopener";
     const image = document.createElement("img");
-    image.src = commission.delivery.imageUrl;
+    image.src = media.href;
     image.alt = `Obra entregada para ${commission.title}`;
     image.loading = "lazy";
     media.append(image);
@@ -268,7 +268,7 @@ function createReferences(commission) {
     all.addEventListener("click", async () => {
       for (const url of downloads) {
         const link = document.createElement("a");
-        link.href = url;
+        link.href = Artfolio.mediaUrl(url);
         link.download = "";
         document.body.append(link);
         link.click();
@@ -285,19 +285,19 @@ function createReferences(commission) {
     const item = document.createElement("li");
     const preview = document.createElement("a");
     preview.className = "reference-thumb";
-    preview.href = url;
+    preview.href = Artfolio.mediaUrl(url);
     preview.target = "_blank";
     preview.rel = "noopener";
     preview.setAttribute("aria-label", `Ver referencia ${index + 1}`);
     const image = document.createElement("img");
-    image.src = url;
+    image.src = preview.href;
     image.alt = "";
     image.loading = "lazy";
     preview.append(image);
 
     const download = document.createElement("a");
     download.className = "reference-download";
-    download.href = downloads[index];
+    download.href = Artfolio.mediaUrl(downloads[index]);
     download.download = "";
     download.title = "Descargar";
     download.setAttribute("aria-label", `Descargar referencia ${index + 1}`);

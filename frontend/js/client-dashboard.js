@@ -14,7 +14,7 @@ function updateClientAvatar(name, avatarUrl) {
   const image = document.querySelector("#client-avatar-image");
   document.querySelector("#client-avatar-initials").textContent = Artfolio.getInitials(name) || "C";
   if (avatarUrl) {
-    image.src = avatarUrl;
+    image.src = Artfolio.mediaUrl(avatarUrl);
     image.hidden = false;
   } else {
     image.removeAttribute("src");
@@ -58,11 +58,11 @@ function createDeliveryView(commission) {
 
   const media = document.createElement("a");
   media.className = "delivery-media";
-  media.href = commission.delivery.imageUrl;
+  media.href = Artfolio.mediaUrl(commission.delivery.imageUrl);
   media.target = "_blank";
   media.rel = "noopener";
   const image = document.createElement("img");
-  image.src = commission.delivery.imageUrl;
+  image.src = media.href;
   image.alt = `Obra entregada para ${commission.title}`;
   image.loading = "lazy";
   media.append(image);

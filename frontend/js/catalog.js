@@ -36,7 +36,7 @@ function createServiceCard(service) {
   art.setAttribute("aria-hidden", "true");
   if (service.images[0]) {
     const image = document.createElement("img");
-    image.src = service.images[0];
+    image.src = Artfolio.mediaUrl(service.images[0]);
     image.alt = "";
     image.loading = "lazy";
     art.append(image);

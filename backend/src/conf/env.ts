@@ -73,6 +73,14 @@ export function getCloudinaryConfig(): CloudinaryConfig | null {
   return { cloudName, apiKey, apiSecret };
 }
 
+export function getMediaStorage(): 'mongo' | 'cloudinary' {
+  const provider = process.env.MEDIA_STORAGE?.trim() || 'mongo';
+  if (provider !== 'mongo' && provider !== 'cloudinary') {
+    throw new Error('MEDIA_STORAGE debe ser mongo o cloudinary.');
+  }
+  return provider;
+}
+
 export function getPasswordResetConfig() {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.PASSWORD_RESET_FROM?.trim();
@@ -94,5 +102,8 @@ export function validateEnv(): { port: number } {
   const port = getPort();
   getMongoUri();
   getJwtSecret();
+  if (getMediaStorage() === 'cloudinary' && !getCloudinaryConfig()) {
+    throw new Error('MEDIA_STORAGE=cloudinary requiere configurar las credenciales de Cloudinary.');
+  }
   return { port };
 }

@@ -96,6 +96,10 @@ window.Artfolio = (() => {
     return `$${Number(value).toFixed(2)} USD`;
   }
 
+  function mediaUrl(url) {
+    return url.startsWith("/api/media/") ? `${baseUrl}${url.slice(4)}` : url;
+  }
+
   function formatDate(value) {
     const date = new Date(value);
     return Number.isNaN(date.getTime())
@@ -190,6 +194,7 @@ window.Artfolio = (() => {
     goToLogin,
     showStatus,
     getInitials,
+    mediaUrl,
     formatPrice,
     formatDate,
     statusLabel,

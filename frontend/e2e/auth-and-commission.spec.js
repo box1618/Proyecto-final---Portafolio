@@ -171,7 +171,7 @@ test("artist hangs a work in the public portfolio and can remove it", async ({ p
   await visitor.getByRole("link", { name: "Ver portafolio de E2E Artist" }).click();
   const piece = visitor.locator(".gallery-piece").filter({ hasText: "Obra de la galería" });
   await expect(piece).toBeVisible();
-  await expect(piece.locator(".gallery-art")).toHaveAttribute("src", /ola-kanagawa\.jpg$/);
+  await expect(piece.locator(".gallery-art")).toHaveAttribute("src", /\/api\/media\/public\/[a-f0-9-]+$/);
   await expect.poll(() => piece.locator(".gallery-art").evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(piece.locator(".gallery-surround .gallery-ornament")).toHaveCount(4);
   await expect(visitor.locator("#portfolio-gallery")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -235,6 +235,7 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
   await expect(page).toHaveURL(/service\.html\?slug=e2e-starter-service$/);
   await expect(page.getByRole("button", { name: /Extended/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#commission-message")).toHaveValue(description);
+  await page.locator("#commission-references").setInputFiles(path.resolve(__dirname, "../../images/portfolio/berceuse.jpg"));
   await page.getByRole("button", { name: "Solicitar comisión", exact: true }).click();
   await expect(page.locator("#request-status")).toContainText("$65.00 USD");
 
@@ -270,9 +271,6 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
 });
 
 test("artist reviews a commission and updates its status", async ({ page }) => {
-  await page.route("https://api.cloudinary.com/**/image/download?**", (route) => route.fulfill({
-    path: path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg")
-  }));
   await page.goto("/pages/login.html");
   await page.locator("#email").fill("e2e-artist@example.test");
   await page.locator("#password").fill("e2e-artist-password");
@@ -283,17 +281,15 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("Cliente: E2E Client");
   await expect(card).toContainText("Pendiente");
+  await expect(card.locator(".references-locked")).toBeVisible();
 
   await card.locator(".status-select").selectOption("accepted");
   await card.getByRole("button", { name: "Guardar estado" }).click();
   await expect(page.locator("#commissions-status")).toHaveText("Estado actualizado.");
   await expect(page.locator(".order-card").filter({ hasText: "E2E Starter Service" })).toContainText("Aceptada");
+  await expect.poll(() => card.locator(".reference-thumb img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 
-  await card.locator('.delivery-form input[type="file"]').setInputFiles({
-    name: "final.png",
-    mimeType: "image/png",
-    buffer: Buffer.from("png-bytes")
-  });
+  await card.locator('.delivery-form input[type="file"]').setInputFiles(path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg"));
   await card.locator(".delivery-form textarea").fill("Aquí tienes la ilustración final.");
   await card.getByRole("button", { name: "Enviar trabajo" }).click();
   await expect(page.locator("#commissions-status")).toHaveText("Trabajo enviado al cliente.");
@@ -301,7 +297,7 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
   await expect(card).toContainText("Aquí tienes la ilustración final.");
   await expect(card.locator(".delivery-media img")).toHaveAttribute(
     "src",
-    /^https:\/\/api\.cloudinary\.com\/v1_1\/e2e-cloud\/image\/download\?.*type=authenticated/
+    /\/api\/media\/private\/[a-f0-9-]+\?.*signature=/
   );
   await expect.poll(() => card.locator(".delivery-media img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   await card.locator(".status-select").selectOption("completed");

@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import userRoutes from './routes/user.routes';
 import commissionRoutes from './routes/commission.routes';
 import serviceRoutes from './routes/service.routes';
+import mediaRoutes from './routes/media.routes';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware';
 import { getAllowOrigin, getTrustedProxyHops, loadEnv } from './conf/env';
 
@@ -42,6 +43,7 @@ app.get('/api/ready', async (_req, res) => {
 app.use('/api/users', userRoutes);
 app.use('/api/commissions', commissionRoutes);
 app.use('/api/services', serviceRoutes);
+app.use('/api/media', mediaRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

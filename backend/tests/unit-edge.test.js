@@ -563,20 +563,21 @@ test("profile avatar controller handles configuration, missing files and Cloudin
   const originalUploadStream = cloudinary.uploader.upload_stream;
   try {
     await withEnv({
+      MEDIA_STORAGE: "cloudinary",
       CLOUDINARY_CLOUD_NAME: undefined,
       CLOUDINARY_API_KEY: undefined,
       CLOUDINARY_API_SECRET: undefined
     }, async () => {
-      const response = createResponse();
-      await updateMyAvatar({}, response);
-      assert.equal(response.statusCode, 503);
-
-      const bannerResponse = createResponse();
-      await updateMyBanner({}, bannerResponse);
-      assert.equal(bannerResponse.statusCode, 503);
+      for (const upload of [updateMyAvatar, updateMyBanner]) {
+        await assert.rejects(
+          () => upload({ file: { buffer: Buffer.from("x") } }, createResponse()),
+          (error) => error instanceof HttpError && error.status === 503
+        );
+      }
     });
 
     await withEnv({
+      MEDIA_STORAGE: "cloudinary",
       CLOUDINARY_CLOUD_NAME: "cloud",
       CLOUDINARY_API_KEY: "key",
       CLOUDINARY_API_SECRET: "secret"
@@ -608,18 +609,25 @@ test("profile avatar controller handles configuration, missing files and Cloudin
 
 test("service image controller handles configuration, empty files and Cloudinary results", async () => {
   const originalUploadStream = cloudinary.uploader.upload_stream;
+  function upload(files, response = createResponse()) {
+    response.locals = { userId: objectId() };
+    return uploadServiceImages({ files }, response);
+  }
   try {
     await withEnv({
+      MEDIA_STORAGE: "cloudinary",
       CLOUDINARY_CLOUD_NAME: undefined,
       CLOUDINARY_API_KEY: undefined,
       CLOUDINARY_API_SECRET: undefined
     }, async () => {
-      const response = createResponse();
-      await uploadServiceImages({ files: [] }, response);
-      assert.equal(response.statusCode, 503);
+      await assert.rejects(
+        () => upload([{ buffer: Buffer.from("x") }]),
+        (error) => error instanceof HttpError && error.status === 503
+      );
     });
 
     await withEnv({
+      MEDIA_STORAGE: "cloudinary",
       CLOUDINARY_CLOUD_NAME: "cloud",
       CLOUDINARY_API_KEY: "key",
       CLOUDINARY_API_SECRET: "secret"
@@ -636,7 +644,7 @@ test("service image controller handles configuration, empty files and Cloudinary
         end: () => callback(null, { secure_url: "https://res.cloudinary.com/example/image/upload/service.png" })
       });
       response = createResponse();
-      await uploadServiceImages({ files: [{ buffer: Buffer.from("a") }, { buffer: Buffer.from("b") }] }, response);
+      await upload([{ buffer: Buffer.from("a") }, { buffer: Buffer.from("b") }], response);
       assert.equal(response.statusCode, 201);
       assert.equal(response.payload.images.length, 2);
 
@@ -644,7 +652,7 @@ test("service image controller handles configuration, empty files and Cloudinary
         end: () => callback(new Error("upload failed"), undefined)
       });
       await assert.rejects(
-        () => uploadServiceImages({ files: [{ buffer: Buffer.from("a") }] }, createResponse()),
+        () => upload([{ buffer: Buffer.from("a") }]),
         (error) => error instanceof HttpError && error.status === 502
       );
 
@@ -652,7 +660,7 @@ test("service image controller handles configuration, empty files and Cloudinary
         end: () => callback(null, {})
       });
       await assert.rejects(
-        () => uploadServiceImages({ files: [{ buffer: Buffer.from("a") }] }, createResponse()),
+        () => upload([{ buffer: Buffer.from("a") }]),
         (error) => error instanceof HttpError && error.status === 502
       );
     });

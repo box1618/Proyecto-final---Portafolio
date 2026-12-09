@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { getCloudinaryConfig, getJwtSecret } from '../conf/env';
-import { privateImageUrl } from './privateCommissionMedia';
+import { getJwtSecret } from '../conf/env';
+import { canResolvePrivateImage, privateImageUrl } from './privateCommissionMedia';
 
 export const MAX_REFERENCE_IMAGES = 10;
 export const REFERENCE_IMAGE_FOLDER = 'artfolio/references';
@@ -33,8 +33,9 @@ export function parseReferenceImages(value: unknown, clientId: string): { value:
     const error = 'Las imágenes de referencia no son válidas.';
     if (typeof receipt !== 'string' || receipt.length > 250) return { error };
     const [asset, signature, extra] = receipt.split(':');
-    if (extra !== undefined || !asset.startsWith(prefix) ||
-        !/^[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)$/i.test(asset.slice(prefix.length)) ||
+    const ownedAsset = asset.replace(/^mongo\//, '');
+    if (extra !== undefined || !ownedAsset.startsWith(prefix) ||
+        !/^[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)$/i.test(ownedAsset.slice(prefix.length)) ||
         !signature || !/^[a-f0-9]{64}$/.test(signature) ||
         !timingSafeEqual(Buffer.from(signature, 'hex'), referenceSignature(asset))) {
       return { error };
@@ -54,8 +55,7 @@ export function withReferenceAccess<T extends { status: string; referenceImages?
 ) {
   const images = commission.referenceImages ?? [];
   const unlocked = role === 'client' || UNLOCKED_STATUSES.includes(commission.status);
-  const canSign = Boolean(getCloudinaryConfig());
-  const visible = unlocked ? images.filter((asset) => canSign || asset.startsWith('https://')) : [];
+  const visible = unlocked ? images.filter((asset) => asset.startsWith('https://') || canResolvePrivateImage(asset)) : [];
   return {
     ...commission,
     referenceImages: visible.map((asset) => asset.startsWith('https://') ? asset : privateImageUrl(asset)),

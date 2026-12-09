@@ -30,7 +30,7 @@
     circle.setAttribute("aria-hidden", "true");
     if (user.avatarUrl) {
       const image = document.createElement("img");
-      image.src = user.avatarUrl;
+      image.src = Artfolio.mediaUrl(user.avatarUrl);
       image.alt = "";
       circle.append(image);
     } else {

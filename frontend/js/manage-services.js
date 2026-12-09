@@ -64,7 +64,7 @@ function renderImages() {
     const item = document.createElement("div");
     item.className = "image-item";
     const image = document.createElement("img");
-    image.src = url;
+    image.src = Artfolio.mediaUrl(url);
     image.alt = `Imagen ${index + 1} del servicio`;
     const removeButton = document.createElement("button");
     removeButton.className = "image-remove";
@@ -191,7 +191,7 @@ imageFiles.addEventListener("change", async () => {
   uploadingImages = true;
   imageFiles.disabled = true;
   uploadButton.classList.add("uploading");
-  Artfolio.showStatus(editorStatus, "Subiendo imágenes a Cloudinary...", "");
+  Artfolio.showStatus(editorStatus, "Subiendo imágenes...", "");
   try {
     const result = await Artfolio.request("/services/images", {
       method: "POST",

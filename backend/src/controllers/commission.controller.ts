@@ -4,11 +4,10 @@ import { Types } from 'mongoose';
 import { CommissionModel, type ICommission } from '../models/Commission';
 import { ServiceListingModel } from '../models/ServiceListing';
 import { UserModel } from '../models/User';
-import { getCloudinaryConfig } from '../conf/env';
 import { HttpError } from '../utils/httpError';
 import { toCommissionDto } from '../utils/serializers';
 import { parseReferenceImages, withReferenceAccess } from '../utils/referenceImages';
-import { discardPrivateImage, privateImageUrl, uploadPrivateImage } from '../utils/privateCommissionMedia';
+import { canResolvePrivateImage, discardPrivateImage, privateImageUrl, uploadPrivateImage } from '../utils/privateCommissionMedia';
 
 const transitions: Record<ICommission['status'], ICommission['status'][]> = {
   pending: ['accepted', 'rejected'],
@@ -26,7 +25,7 @@ function availableStatuses(commission: { status: ICommission['status']; delivery
 function commissionResponse<T extends Pick<ICommission, '_id' | 'status' | 'delivery' | 'referenceImages'>>(commission: T, role: string) {
   const { delivery, ...dto } = toCommissionDto(commission);
   const imageUrl = delivery?.privateAsset
-    ? (getCloudinaryConfig() ? privateImageUrl(delivery.privateAsset) : undefined)
+    ? (canResolvePrivateImage(delivery.privateAsset) ? privateImageUrl(delivery.privateAsset) : undefined)
     : delivery?.imageUrl;
   return {
     ...withReferenceAccess(dto, role),
@@ -214,13 +213,6 @@ export const deliverCommission = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'El identificador de comisión no es válido.' });
   }
 
-  const cloudinaryConfig = getCloudinaryConfig();
-  if (!cloudinaryConfig) {
-    return res.status(503).json({
-      error: 'El envío de obra requiere CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.'
-    });
-  }
-
   const file = req.file;
   if (!file) {
     return res.status(400).json({ error: 'Selecciona la imagen de la obra que quieres enviar.' });
@@ -250,8 +242,9 @@ export const deliverCommission = async (req: Request, res: Response) => {
   let privateAsset: string;
   try {
     privateAsset = await uploadPrivateImage(file.buffer, 'deliveries', commissionId);
-  } catch {
-    throw new HttpError(502, 'No se pudo subir la obra a Cloudinary.');
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(502, 'No se pudo guardar la obra.');
   }
 
   const delivery = {
