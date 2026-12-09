@@ -136,7 +136,7 @@ test("a remembered session survives reload and logout updates the other tabs", a
   await expect(storefront.locator("#manage-services-button")).toBeHidden();
 });
 
-test("artist can create a service that is published in the public catalog", async ({ page }) => {
+test("artist creates a service with two packages and reviews it before publishing", async ({ page }) => {
   await page.goto("/pages/login.html");
   await page.locator("#email").fill("e2e-artist@example.test");
   await page.locator("#password").fill("e2e-artist-password");
@@ -146,24 +146,45 @@ test("artist can create a service that is published in the public catalog", asyn
   await expect(page).toHaveURL(/manage-services\.html$/);
   await expect(page.locator(".service-item")).toContainText("E2E Starter Service");
 
-  await page.locator("#service-slug").fill("e2e-new-service");
+  await page.getByRole("button", { name: "Continuar a paquetes" }).click();
+  await expect(page.locator('[aria-current="step"]')).toContainText("Ficha");
   await page.locator("#service-category").fill("Diseño");
   await page.locator("#service-title").fill("Servicio creado desde el panel");
   await page.locator("#service-description").fill("Descripción pública de prueba.");
+  await page.getByText("Imágenes y condiciones", { exact: false }).click();
   await page.locator("#service-rules").fill("Regla de prueba");
+  await page.getByRole("button", { name: "Continuar a paquetes" }).click();
   await page.locator('[data-package-field="name"]').fill("Paquete Básico");
   await page.locator('[data-package-field="price"]').fill("55");
   await page.locator('[data-package-field="description"]').fill("Paquete de prueba.");
   await page.locator('[data-package-field="deliveryDays"]').fill("5");
   await page.locator('[data-package-field="included"]').fill("Una entrega");
-  await page.getByRole("button", { name: "Guardar servicio" }).click();
+  await page.getByRole("button", { name: "Agregar otro paquete" }).click();
+  const secondPackage = page.locator(".package-card").nth(1);
+  await expect(page.locator(".package-card").first()).not.toHaveAttribute("open");
+  await secondPackage.locator('[data-package-field="name"]').fill("Paquete Completo");
+  await secondPackage.locator('[data-package-field="price"]').fill("90");
+  await secondPackage.locator('[data-package-field="description"]').fill("Paquete con fondo ilustrado.");
+  await secondPackage.locator('[data-package-field="deliveryDays"]').fill("8");
+  await secondPackage.locator('[data-package-field="included"]').fill("Dos revisiones");
+  await expect(secondPackage.locator("summary")).toContainText("$90.00 USD · 8 días");
+  await page.getByRole("button", { name: "Revisar visibilidad" }).click();
+  await expect(page.locator("#review-packages li")).toHaveCount(2);
+  await expect(page.locator("#service-settings")).not.toHaveAttribute("open");
+  await page.getByRole("radio", { name: /Guardar oculto/ }).check();
+  await page.getByRole("button", { name: "Guardar oculto" }).click();
   await expect(page.locator(".service-item").filter({hasText: "Servicio creado desde el panel" })).toBeVisible();
+  await expect(page.locator("#editor-status")).toHaveText("Servicio guardado como oculto.");
+  await page.getByRole("radio", { name: /Mostrar en mi perfil/ }).check();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.locator("#editor-status")).toHaveText("Servicio guardado y visible en tu perfil.");
 
   await page.getByRole("link", { name: "Perfil público", exact: true }).click();
   await expect(page.locator("#commission-list")).toContainText("Servicio creado desde el panel");
-  await page.locator('a[href="pages/service.html?slug=e2e-new-service"]').click();
+  await page.locator('a[href="pages/service.html?slug=servicio-creado-desde-el-panel"]').click();
   await expect(page.locator("#service-title")).toHaveText("Servicio creado desde el panel");
-  await expect(page.locator(".package-choice")).toContainText("$55.00 USD");
+  await expect(page.locator(".package-choice")).toHaveCount(2);
+  await expect(page.locator(".package-choice").first()).toContainText("$55.00 USD");
 });
 
 test("artist hangs a work in the public portfolio and can remove it", async ({ page }) => {

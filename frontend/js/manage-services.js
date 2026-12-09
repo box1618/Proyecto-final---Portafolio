@@ -5,57 +5,112 @@ const serviceList = document.querySelector("#service-list");
 const packageList = document.querySelector("#package-list");
 const imageList = document.querySelector("#image-list");
 const imageFiles = document.querySelector("#service-images");
+const serviceIdInput = document.querySelector("#service-id");
+const slugInput = document.querySelector("#service-slug");
+const titleInput = document.querySelector("#service-title");
+const categoryInput = document.querySelector("#service-category");
+const rulesInput = document.querySelector("#service-rules");
+const activeInput = document.querySelector("#service-active");
+const hiddenInput = document.querySelector("#service-hidden");
+const editorTitle = document.querySelector("#editor-title");
+const steps = [...serviceForm.querySelectorAll(".editor-step")];
+const stepButtons = [...document.querySelectorAll("[data-editor-step]")];
+const nextButton = document.querySelector("#next-service-step");
+const previousButton = document.querySelector("#previous-service-step");
+const saveButton = serviceForm.querySelector(".save-button");
+const newButton = document.querySelector("#new-service-button");
+const cancelButton = document.querySelector("#cancel-edit-button");
+const addPackageButton = document.querySelector("#add-package-button");
+const MAX_PACKAGES = 5;
 let serviceImages = [];
 let services = [];
 let uploadingImages = false;
+let saving = false;
+let authorized = false;
+let activeStep = 0;
+let dirty = false;
+let customSlug = false;
 
-function buildPackageField(labelText, name, value, type, attributes = {}) {
+function buildPackageField(labelText, name, value, type, attributes) {
   const label = document.createElement("label");
   label.textContent = labelText;
   const input = document.createElement(type === "textarea" ? "textarea" : "input");
   if (type !== "textarea") input.type = type;
   input.dataset.packageField = name;
-  input.value = value || "";
-  if (type === "number") {
-    input.min = attributes.min || "1";
-    input.max = attributes.max || "365";
-    input.step = attributes.step || "1";
-  }
+  input.value = value ?? "";
+  Object.assign(input, attributes);
+  if (type === "textarea") label.className = "wide";
   input.required = true;
   label.append(input);
   return label;
 }
 
-function addPackageEditor(packageData = {}) {
-  if (packageList.children.length >= 5) {
-    Artfolio.showStatus(editorStatus, "Un servicio puede tener hasta 5 paquetes.", "error");
-    return;
-  }
+function readPackage(card) {
+  const value = (name) => card.querySelector(`[data-package-field="${name}"]`).value.trim();
+  return {
+    name: value("name"),
+    price: Number(value("price")),
+    description: value("description"),
+    deliveryDays: Number(value("deliveryDays")),
+    included: value("included")
+  };
+}
 
-  const card = document.createElement("div");
+function packageFacts({ price, deliveryDays }) {
+  return [
+    price > 0 ? Artfolio.formatPrice(price) : "",
+    deliveryDays > 0 ? `${deliveryDays} ${deliveryDays === 1 ? "día" : "días"}` : ""
+  ].filter(Boolean).join(" · ");
+}
+
+function renderPackageSummaries() {
+  const cards = [...packageList.children];
+  cards.forEach((card, index) => {
+    const data = readPackage(card);
+    card.querySelector(".package-name").textContent = data.name || `Paquete ${index + 1}`;
+    card.querySelector(".package-facts").textContent = packageFacts(data) || "Completa el precio y el plazo";
+    card.querySelector(".package-remove").disabled = cards.length === 1;
+  });
+  document.querySelector("#package-count").textContent = `${cards.length} de ${MAX_PACKAGES} paquetes`;
+  addPackageButton.disabled = cards.length >= MAX_PACKAGES;
+}
+
+function addPackageEditor(packageData = {}, open = true) {
+  const card = document.createElement("details");
   card.className = "package-card";
-  card.append(
-    buildPackageField("Nombre", "name", packageData.name, "text"),
-    buildPackageField("Precio USD", "price", packageData.price, "number", { min: "0.01", max: "1000000", step: "0.01" }),
-    buildPackageField("Descripción", "description", packageData.description, "textarea"),
-    buildPackageField("Entrega (días)", "deliveryDays", packageData.deliveryDays, "number"),
-    buildPackageField("Incluye", "included", packageData.included, "textarea")
+  card.open = open;
+  const summary = document.createElement("summary");
+  const name = document.createElement("strong");
+  name.className = "package-name";
+  const facts = document.createElement("span");
+  facts.className = "package-facts";
+  summary.append(name, facts);
+  const fields = document.createElement("div");
+  fields.className = "package-fields";
+  fields.append(
+    buildPackageField("Nombre del paquete", "name", packageData.name, "text", { maxLength: 50, placeholder: "Ej. Retrato a color" }),
+    buildPackageField("Precio en USD", "price", packageData.price, "number", { min: "0.01", max: "1000000", step: "0.01", placeholder: "55.00" }),
+    buildPackageField("Entrega en días", "deliveryDays", packageData.deliveryDays, "number", { min: "1", max: "365", placeholder: "5" }),
+    buildPackageField("Resumen del paquete", "description", packageData.description, "textarea", { maxLength: 500, rows: 2, placeholder: "Ej. Retrato de una persona con fondo sencillo" }),
+    buildPackageField("Qué incluye", "included", packageData.included, "textarea", { maxLength: 500, rows: 2, placeholder: "Ej. Un archivo PNG y una revisión" })
   );
-  card.querySelectorAll("textarea").forEach((textarea) => textarea.closest("label").classList.add("wide"));
+  fields.firstElementChild.className = "wide";
 
   const removeButton = document.createElement("button");
-  removeButton.className = "secondary-button";
+  removeButton.className = "secondary-button package-remove";
   removeButton.type = "button";
   removeButton.textContent = "Quitar paquete";
   removeButton.addEventListener("click", () => {
-    if (packageList.children.length === 1) {
-      Artfolio.showStatus(editorStatus, "Cada servicio necesita al menos un paquete.", "error");
-      return;
-    }
+    const adjacent = card.previousElementSibling || card.nextElementSibling;
     card.remove();
+    dirty = true;
+    renderPackageSummaries();
+    adjacent?.querySelector("summary").focus();
   });
-  card.append(removeButton);
+  fields.append(removeButton);
+  card.append(summary, fields);
   packageList.append(card);
+  return card;
 }
 
 function renderImages() {
@@ -73,6 +128,7 @@ function renderImages() {
     removeButton.textContent = "×";
     removeButton.addEventListener("click", () => {
       serviceImages.splice(index, 1);
+      dirty = true;
       renderImages();
     });
     item.append(image, removeButton);
@@ -80,38 +136,115 @@ function renderImages() {
   });
 }
 
-function resetEditor() {
-  serviceForm.reset();
-  document.querySelector("#service-id").value = "";
-  document.querySelector("#service-slug").disabled = false;
-  document.querySelector("#service-active").checked = true;
-  document.querySelector("#service-order").value = "0";
-  document.querySelector("#editor-title").textContent = "Agregar un servicio";
-  serviceForm.querySelector(".save-button").textContent = "Guardar servicio";
-  serviceImages = [];
-  packageList.replaceChildren();
-  addPackageEditor();
-  renderImages();
-  editorStatus.hidden = true;
+function updateControls() {
+  const busy = uploadingImages || saving || !authorized;
+  for (const button of [...stepButtons, nextButton, previousButton, saveButton, newButton, cancelButton,
+    ...serviceList.querySelectorAll("button")]) {
+    button.disabled = busy;
+  }
+  for (const step of steps) step.disabled = saving || !authorized;
+  imageFiles.disabled = busy;
 }
 
-function editService(service) {
-  document.querySelector("#service-id").value = service.id;
-  document.querySelector("#service-slug").value = service.slug;
-  document.querySelector("#service-slug").disabled = true;
-  document.querySelector("#service-category").value = service.category;
-  document.querySelector("#service-title").value = service.title;
-  document.querySelector("#service-description").value = service.description;
-  document.querySelector("#service-rules").value = service.rules.join("\n");
-  document.querySelector("#service-order").value = String(service.displayOrder);
-  document.querySelector("#service-active").checked = service.active;
-  document.querySelector("#editor-title").textContent = "Editar servicio";
-  serviceForm.querySelector(".save-button").textContent = "Guardar cambios";
-  serviceImages = [...service.images];
-  renderImages();
+function updateSaveLabel() {
+  saveButton.textContent = saving ? "Guardando…" : serviceIdInput.value ? "Guardar cambios"
+    : activeInput.checked ? "Publicar servicio" : "Guardar oculto";
+}
+
+function showStep(index, focus = true) {
+  activeStep = index;
+  steps.forEach((step, position) => { step.hidden = position !== index; });
+  stepButtons.forEach((button, position) => {
+    if (position === index) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+  });
+  previousButton.hidden = index === 0;
+  nextButton.hidden = index === 2;
+  saveButton.hidden = index !== 2;
+  nextButton.textContent = index === 0 ? "Continuar a paquetes" : "Revisar visibilidad";
+  updateSaveLabel();
+  if (index === 2) {
+    document.querySelector("#review-title").textContent = titleInput.value.trim();
+    document.querySelector("#review-category").textContent = categoryInput.value.trim();
+    document.querySelector("#review-packages").replaceChildren(...[...packageList.children].map((card) => {
+      const data = readPackage(card);
+      const item = document.createElement("li");
+      item.textContent = `${data.name} · ${packageFacts(data)}`;
+      return item;
+    }));
+  }
+  if (focus) steps[index].querySelector("h3").focus();
+}
+
+function updateSlug() {
+  if (customSlug || serviceIdInput.value) return;
+  slugInput.value = titleInput.value.normalize("NFD").replace(/\p{Diacritic}/gu, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60).replace(/-$/, "");
+  if (!slugInput.value && titleInput.value.trim()) slugInput.value = `servicio-${Date.now().toString(36)}`;
+}
+
+function validateStep(index) {
+  const fields = [...steps[index].querySelectorAll("input, textarea")];
+  fields.forEach((field) => {
+    field.setCustomValidity(field.required && !field.value.trim() ? "Completa este campo." : "");
+  });
+  if (index === 0) {
+    const rules = rulesInput.value.split("\n").map((rule) => rule.trim()).filter(Boolean);
+    rulesInput.setCustomValidity(rules.length > 20 || rules.some((rule) => rule.length > 300)
+      ? "Escribe hasta 20 reglas de hasta 300 caracteres cada una." : "");
+  }
+  const invalid = fields.find((field) => !field.checkValidity());
+  if (!invalid) return true;
+
+  showStep(index, false);
+  for (let disclosure = invalid.closest("details"); disclosure; disclosure = disclosure.parentElement.closest("details")) {
+    disclosure.open = true;
+  }
+  invalid.reportValidity();
+  return false;
+}
+
+function goToStep(index) {
+  if (uploadingImages || saving || !authorized) return;
+  for (let previous = 0; previous < index; previous += 1) {
+    if (!validateStep(previous)) return;
+  }
+  editorStatus.hidden = true;
+  showStep(index);
+}
+
+function loadEditor(service = null, index = 0, focus = true) {
+  serviceForm.reset();
+  serviceForm.querySelectorAll("input, textarea").forEach((field) => field.setCustomValidity(""));
+  serviceForm.querySelectorAll(".editor-options").forEach((details) => { details.open = false; });
+  serviceIdInput.value = service?.id || "";
+  slugInput.value = service?.slug || "";
+  slugInput.disabled = Boolean(service);
+  titleInput.value = service?.title || "";
+  categoryInput.value = service?.category || "";
+  document.querySelector("#service-description").value = service?.description || "";
+  rulesInput.value = service?.rules.join("\n") || "";
+  document.querySelector("#service-order").value = service?.displayOrder ?? 0;
+  activeInput.checked = service?.active ?? true;
+  hiddenInput.checked = !activeInput.checked;
+  editorTitle.textContent = service ? "Editar servicio" : "Nuevo servicio";
+  cancelButton.hidden = !service;
+  serviceImages = [...(service?.images || [])];
   packageList.replaceChildren();
-  service.packages.forEach((packageData) => addPackageEditor(packageData));
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  (service?.packages?.length ? service.packages : [{}]).forEach((data, position) => addPackageEditor(data, position === 0));
+  renderPackageSummaries();
+  renderImages();
+  dirty = false;
+  customSlug = false;
+  editorStatus.hidden = true;
+  showStep(index, focus);
+}
+
+function switchEditor(service) {
+  if (uploadingImages || saving || !authorized) return;
+  if (dirty && !window.confirm("¿Salir del editor sin guardar los cambios?")) return;
+  loadEditor(service, 0, false);
+  editorTitle.focus();
 }
 
 function renderServiceList() {
@@ -129,7 +262,8 @@ function renderServiceList() {
     const title = document.createElement("strong");
     title.textContent = service.title;
     const state = document.createElement("span");
-    state.textContent = service.active ? service.category : `${service.category} · Oculto`;
+    state.textContent = [service.category, service.active ? "Visible" : "Oculto",
+      `${service.packages.length} ${service.packages.length === 1 ? "paquete" : "paquetes"}`].join(" · ");
     if (!service.active) state.classList.add("inactive-label");
     summary.append(title, state);
 
@@ -137,10 +271,12 @@ function renderServiceList() {
     editButton.type = "button";
     editButton.className = "secondary-button";
     editButton.textContent = "Editar";
-    editButton.addEventListener("click", () => editService(service));
+    editButton.setAttribute("aria-label", `Editar ${service.title}`);
+    editButton.addEventListener("click", () => switchEditor(service));
     item.append(summary, editButton);
     serviceList.append(item);
   });
+  updateControls();
 }
 
 async function loadServices() {
@@ -176,10 +312,7 @@ imageFiles.addEventListener("change", async () => {
   const files = Array.from(imageFiles.files || []);
   imageFiles.value = "";
   if (!files.length) return;
-  if (uploadingImages) {
-    Artfolio.showStatus(editorStatus, "Espera a que termine la subida actual.", "error");
-    return;
-  }
+  if (uploadingImages || saving || !authorized) return;
   if (serviceImages.length + files.length > 6) {
     Artfolio.showStatus(editorStatus, "Puedes guardar hasta 6 imágenes por servicio.", "error");
     return;
@@ -187,10 +320,8 @@ imageFiles.addEventListener("change", async () => {
 
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
-  const uploadButton = imageFiles.closest(".upload-control");
   uploadingImages = true;
-  imageFiles.disabled = true;
-  uploadButton.classList.add("uploading");
+  updateControls();
   Artfolio.showStatus(editorStatus, "Subiendo imágenes...", "");
   try {
     const result = await Artfolio.request("/services/images", {
@@ -198,6 +329,7 @@ imageFiles.addEventListener("change", async () => {
       body: formData
     });
     serviceImages.push(...result.images);
+    dirty = true;
     renderImages();
     Artfolio.showStatus(editorStatus, "Imágenes subidas. Guarda el servicio para publicar los cambios.", "success");
   } catch (error) {
@@ -208,43 +340,35 @@ imageFiles.addEventListener("change", async () => {
     Artfolio.showStatus(editorStatus, error instanceof Error ? error.message : "No se pudieron subir las imágenes.", "error");
   } finally {
     uploadingImages = false;
-    imageFiles.disabled = false;
-    uploadButton.classList.remove("uploading");
+    updateControls();
   }
 });
 
 serviceForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (uploadingImages) {
-    Artfolio.showStatus(editorStatus, "Espera a que termine la subida de imágenes antes de guardar.", "error");
+  if (uploadingImages || saving || !authorized) return;
+  if (activeStep < 2) {
+    goToStep(activeStep + 1);
     return;
   }
-  if (!serviceForm.reportValidity()) return;
+  if (!steps.every((_, index) => validateStep(index))) return;
 
-  const packages = Array.from(packageList.children).map((card) => {
-    const value = (name) => card.querySelector(`[data-package-field="${name}"]`).value.trim();
-    return {
-      name: value("name"),
-      price: Number(value("price")),
-      description: value("description"),
-      deliveryDays: Number(value("deliveryDays")),
-      included: value("included")
-    };
-  });
   const serviceData = {
-    slug: document.querySelector("#service-slug").value.trim().toLowerCase(),
-    category: document.querySelector("#service-category").value.trim(),
-    title: document.querySelector("#service-title").value.trim(),
+    slug: slugInput.value.trim().toLowerCase(),
+    category: categoryInput.value.trim(),
+    title: titleInput.value.trim(),
     description: document.querySelector("#service-description").value.trim(),
-    rules: document.querySelector("#service-rules").value.split("\n").map((rule) => rule.trim()).filter(Boolean),
+    rules: rulesInput.value.split("\n").map((rule) => rule.trim()).filter(Boolean),
     images: serviceImages,
-    packages,
-    active: document.querySelector("#service-active").checked,
+    packages: [...packageList.children].map(readPackage),
+    active: activeInput.checked,
     displayOrder: Number(document.querySelector("#service-order").value)
   };
-  const serviceId = document.querySelector("#service-id").value;
-  const saveButton = serviceForm.querySelector(".save-button");
-  saveButton.disabled = true;
+  const serviceId = serviceIdInput.value;
+  let focusSlug = false;
+  saving = true;
+  updateControls();
+  updateSaveLabel();
   Artfolio.showStatus(editorStatus, "Guardando servicio...", "");
 
   try {
@@ -252,29 +376,64 @@ serviceForm.addEventListener("submit", async (event) => {
       method: serviceId ? "PUT" : "POST",
       body: serviceData
     });
-    Artfolio.showStatus(editorStatus, result.message || "Servicio guardado.", "success");
-    await loadServices();
-    resetEditor();
-    Artfolio.showStatus(editorStatus, "Servicio guardado y catálogo actualizado.", "success");
+    const saved = result.service;
+    services = [...services.filter((service) => service.id !== saved.id), saved]
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.title.localeCompare(b.title));
+    renderServiceList();
+    loadEditor(saved, 2, false);
+    Artfolio.showStatus(editorStatus, saved.active ? "Servicio guardado y visible en tu perfil." : "Servicio guardado como oculto.", "success");
   } catch (error) {
     if (error && error.status === 401) {
       Artfolio.goToLogin("manage-services.html");
       return;
     }
-    Artfolio.showStatus(editorStatus, error instanceof Error ? error.message : "No se pudo guardar el servicio.", "error");
+    if (!serviceId && error.status === 409) {
+      document.querySelector("#service-settings").open = true;
+      focusSlug = true;
+      Artfolio.showStatus(editorStatus, "Esa dirección ya existe. Cambia la dirección del servicio y vuelve a guardar.", "error");
+    } else {
+      Artfolio.showStatus(editorStatus, error instanceof Error ? error.message : "No se pudo guardar el servicio.", "error");
+    }
   } finally {
-    saveButton.disabled = false;
+    saving = false;
+    updateControls();
+    updateSaveLabel();
+    if (focusSlug) {
+      slugInput.focus();
+      slugInput.select();
+    }
   }
 });
 
-document.querySelector("#add-package-button").addEventListener("click", () => addPackageEditor());
-document.querySelector("#new-service-button").addEventListener("click", resetEditor);
-document.querySelector("#cancel-edit-button").addEventListener("click", resetEditor);
+serviceForm.addEventListener("input", (event) => {
+  if (event.target === imageFiles) return;
+  dirty = true;
+  if (event.target === slugInput) customSlug = true;
+  if (event.target === titleInput) updateSlug();
+  if (event.target.dataset.packageField) renderPackageSummaries();
+  if (event.target.name === "visibility") updateSaveLabel();
+});
+
+addPackageButton.addEventListener("click", () => {
+  for (const card of packageList.children) card.open = false;
+  const card = addPackageEditor();
+  dirty = true;
+  renderPackageSummaries();
+  card.querySelector("input").focus();
+});
+stepButtons.forEach((button) => button.addEventListener("click", () => goToStep(Number(button.dataset.editorStep))));
+nextButton.addEventListener("click", () => goToStep(activeStep + 1));
+previousButton.addEventListener("click", () => goToStep(activeStep - 1));
+newButton.addEventListener("click", () => switchEditor(null));
+cancelButton.addEventListener("click", () => switchEditor(null));
 
 async function initializeManager() {
+  updateControls();
   try {
     if (!(await authorizeArtist())) return;
-    resetEditor();
+    authorized = true;
+    loadEditor(null, 0, false);
+    updateControls();
     await loadServices();
   } catch (error) {
     if (error && error.status === 401) {
