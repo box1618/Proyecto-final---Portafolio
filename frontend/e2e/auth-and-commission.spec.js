@@ -230,11 +230,7 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
   await page.locator("#confirm-password").fill("Example-pass1");
   await page.locator("#terms").check();
   await page.getByRole("button", { name: /Completar registro/ }).click();
-  await expect(page).toHaveURL(/login\.html\?registered=1&returnTo=/);
-
-  await page.locator("#email").fill(email);
-  await page.locator("#password").fill("Example-pass1");
-  await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
+  // El registro abre la sesión y regresa directo a la ficha del servicio.
   await expect(page).toHaveURL(/service\.html\?slug=e2e-starter-service$/);
   await expect(page.getByRole("button", { name: /Extended/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#commission-message")).toHaveValue(description);
@@ -303,4 +299,21 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
     "src",
     "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivery.png"
   );
+});
+
+test("a new artist registers and lands signed in on the artist panel", async ({ page }) => {
+  await page.goto("/pages/register.html?tipo=artista");
+  await expect(page.locator('input[name="accountType"][value="artist"]')).toBeChecked();
+  await page.locator("#username").fill("E2E New Artist");
+  await page.locator("#email").fill(`artist-${Date.now()}@example.test`);
+  await page.locator("#birth-day").fill("1");
+  await page.locator("#birth-month").selectOption("01");
+  await page.locator("#birth-year").fill("1995");
+  await page.locator("#password").fill("Example-pass1");
+  await page.locator("#confirm-password").fill("Example-pass1");
+  await page.locator("#terms").check();
+  await page.getByRole("button", { name: /Completar registro/ }).click();
+
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+  await expect(page.locator(".session-nav")).toContainText("Solicitudes recibidas");
 });

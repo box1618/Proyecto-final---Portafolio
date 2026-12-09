@@ -302,6 +302,42 @@ test("registration validates age and never accepts a requested role", { skip: !p
   assert.equal((await login.json()).user.role, "client");
 });
 
+test("people can register as artists but never as admins", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const base = {
+    password: "Example-pass1",
+    repeatPassword: "Example-pass1",
+    birthDate: "1995-05-05"
+  };
+  const admin = await postJson("/api/users/register", {
+    ...base,
+    name: "Wannabe Admin",
+    email: "wannabe-admin@example.test",
+    accountType: "admin"
+  });
+  assert.equal(admin.status, 400);
+
+  const response = await postJson("/api/users/register", {
+    ...base,
+    name: "Nueva Artista",
+    email: "new-artist@example.test",
+    accountType: "artist"
+  });
+  assert.equal(response.status, 201);
+  const registered = await response.json();
+  assert.equal(registered.user.role, "artist");
+  assert.equal(typeof registered.token, "string");
+
+  const stored = await UserModel.findOne({ email: "new-artist@example.test" });
+  assert.equal(stored.role, "artist");
+  assert.equal(stored.handle, "nueva.artista");
+
+  // Un artista nuevo no reemplaza al artista principal (la cuenta más antigua).
+  const studio = await fetch(`${baseUrl}/api/users/artist`);
+  assert.equal((await studio.json()).user.id, artist.id);
+
+  await UserModel.deleteOne({ _id: stored._id });
+});
+
 test("artists can create and edit service listings while clients cannot", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const listing = {
     slug: "integration-portrait",
