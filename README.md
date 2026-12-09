@@ -253,7 +253,6 @@ cp backend/src/.env.example backend/src/.env
 | `MONGO_URI` | Sí | Cadena de conexión de MongoDB. |
 | `JWT_SECRET` | Sí | Secreto aleatorio de 32 caracteres o más. |
 | `BCRYPT_SALT_ROUNDS` | No | Rondas de bcrypt. Por defecto `10`. |
-| `ARTIST_USER_ID` | Para el flujo de comisiones | `_id` de la cuenta con rol `artist` o `admin`. Sin este valor el servidor puede arrancar, pero no puede asignar nuevas comisiones. |
 | `ALLOW_ORIGIN` | No | Orígenes permitidos por CORS, separados por coma. |
 | `CLOUDINARY_CLOUD_NAME` | No | Nombre del cloud de Cloudinary. |
 | `CLOUDINARY_API_KEY` | No | API key de Cloudinary. |
@@ -296,9 +295,9 @@ Abre `http://localhost:5500`. El API queda en `http://localhost:3000`. Si cambia
 ### 7. Crear la cuenta de artista
 
 1. Regístrate desde el sitio (la cuenta se crea como `client`).
-2. En MongoDB, cambia su `role` a `artist` o `admin`.
-3. Copia su `_id` en `ARTIST_USER_ID` dentro de `backend/src/.env`.
-4. Reinicia el backend.
+2. En MongoDB, cambia su `role` a `artist` (o `admin`).
+
+No hace falta configurar ningún `_id` en el `.env`: el backend busca la cuenta con rol `artist` (si no hay, usa la de `admin`) para mostrar el perfil público y asignarle las comisiones. Si existen varias, usa la más antigua.
 
 ### Scripts disponibles
 
@@ -328,7 +327,7 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `GET` | `/api/health` | Comprueba que el API responde. |
 | `POST` | `/api/users/register` | Registra un cliente. Limitado a 10 intentos por 15 minutos. |
 | `POST` | `/api/users/login` | Inicia sesión y devuelve un JWT. Limitado a 10 intentos por 15 minutos. |
-| `GET` | `/api/users/artist` | Perfil del artista configurado. |
+| `GET` | `/api/users/artist` | Perfil público del artista (la cuenta con rol `artist`, o `admin` si no hay artista). |
 | `GET` | `/api/users/:id` | Perfil público de un usuario. |
 | `GET` | `/api/services` | Servicios activos del catálogo. |
 | `GET` | `/api/services/:slug` | Detalle de un servicio. |

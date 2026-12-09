@@ -39,7 +39,6 @@ async function start() {
     avatarUrl: "https://res.cloudinary.com/example/image/upload/artfolio/avatars/e2e-artist.png",
     birthDate: new Date("1990-01-01T00:00:00.000Z")
   });
-  process.env.ARTIST_USER_ID = artist.id;
   await ServiceListingModel.create({
     slug: "e2e-starter-service",
     category: "E2E",

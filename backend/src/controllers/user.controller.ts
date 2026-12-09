@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import type { HydratedDocument } from 'mongoose';
-import { getArtistUserId, getBcryptSaltRounds } from '../conf/env';
+import { getBcryptSaltRounds } from '../conf/env';
 import { UserModel, type IUser } from '../models/User';
 import { createAuthToken } from '../utils/auth.util';
 import { isValidEmail, parseAdultBirthDate, PASSWORD_PATTERN } from '../utils/authValidation';
+import { findStudioArtist } from '../utils/studioArtist';
 
 const publicUser = (user: { id: string; name: string; email: string; role: string }) => ({
   id: user.id,
@@ -71,25 +72,12 @@ export const getMyProfile = async (_req: Request, res: Response) => {
   return res.status(200).json({ user: profileUser(user) });
 };
 
-export const getConfiguredArtistProfile = async (_req: Request, res: Response) => {
-  const artistId = getArtistUserId();
-  if (!artistId) {
-    return res.status(503).json({ error: 'El artista todavía no está configurado.' });
+export const getStudioArtistProfile = async (_req: Request, res: Response) => {
+  const user = await findStudioArtist();
+  if (!user) {
+    return res.status(503).json({ error: 'Todavía no existe una cuenta de artista o administrador.' });
   }
-
-  try {
-    const user = await UserModel.findById(artistId);
-    if (!user || !['artist', 'admin'].includes(user.role)) {
-      return res.status(503).json({ error: 'ARTIST_USER_ID debe corresponder a una cuenta de artista o administrador.' });
-    }
-
-    return res.status(200).json({ user: publicProfile(profileUser(user)) });
-  } catch (error) {
-    if (isCastError(error)) {
-      return res.status(503).json({ error: 'La configuración del perfil del artista no es válida.' });
-    }
-    throw error;
-  }
+  return res.status(200).json({ user: publicProfile(profileUser(user)) });
 };
 
 export const getPublicProfile = async (req: Request, res: Response) => {

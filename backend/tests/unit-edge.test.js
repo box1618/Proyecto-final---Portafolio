@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const { v2: cloudinary } = require("cloudinary");
 
-const { getArtistUserId, getCloudinaryConfig, getJwtSecret, getMongoUri, validateEnv } = require("../dist/conf/env");
+const { getCloudinaryConfig, getJwtSecret, getMongoUri, validateEnv } = require("../dist/conf/env");
 const { HttpError } = require("../dist/utils/httpError");
 const { errorHandler } = require("../dist/middleware/error.middleware");
 const { verifyAuthToken } = require("../dist/utils/auth.util");
@@ -84,13 +84,6 @@ const validListing = () => ({
 });
 
 test("environment helpers cover required and optional values", async () => {
-  await withEnv({ ARTIST_USER_ID: undefined }, () => {
-    assert.equal(getArtistUserId(), undefined);
-  });
-  await withEnv({ ARTIST_USER_ID: "  artist-id  " }, () => {
-    assert.equal(getArtistUserId(), "artist-id");
-  });
-
   await withEnv({ MONGO_URI: "mongodb://127.0.0.1:27017/unit" }, () => {
     assert.equal(getMongoUri(), "mongodb://127.0.0.1:27017/unit");
   });
@@ -399,46 +392,64 @@ test("commission controller rejects invalid payloads before touching the databas
     body: { listingId: objectId(), packageId: objectId(), description: "Valid" }
   }, response);
   assert.equal(response.statusCode, 401);
+});
 
-  await withEnv({ ARTIST_USER_ID: undefined }, async () => {
-    const missingArtist = createResponse();
-    missingArtist.locals = { userId: objectId() };
-    await commissionController.createCommission({
-      body: { listingId: objectId(), packageId: objectId(), description: "Valid" }
-    }, missingArtist);
-    assert.equal(missingArtist.statusCode, 503);
+test("studio artist profile is resolved from the account role", async () => {
+  let query;
+  const restoreMissing = stubStatic(UserModel, "findOne", (filter) => {
+    query = filter;
+    return { sort: async () => null };
   });
+  try {
+    const response = createResponse();
+    await userController.getStudioArtistProfile({}, response);
+    assert.equal(response.statusCode, 503);
+    assert.deepEqual(query, { role: { $in: ["artist", "admin"] } });
+  } finally {
+    restoreMissing();
+  }
 
-  await withEnv({ ARTIST_USER_ID: "not-an-id" }, async () => {
-    const invalidArtist = createResponse();
-    invalidArtist.locals = { userId: objectId() };
-    await commissionController.createCommission({
-      body: { listingId: objectId(), packageId: objectId(), description: "Valid" }
-    }, invalidArtist);
-    assert.equal(invalidArtist.statusCode, 503);
+  const artist = new UserModel({
+    name: "Studio Artist",
+    email: "studio-artist@example.test",
+    passwordHash: "unused",
+    role: "artist",
+    avatarUrl: "https://res.cloudinary.com/example/avatar.png",
+    bannerUrl: "https://res.cloudinary.com/example/banner.png"
   });
+  const restoreArtist = stubStatic(UserModel, "findOne", () => ({ sort: async () => artist }));
+  try {
+    const response = createResponse();
+    await userController.getStudioArtistProfile({}, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.payload.user.id, artist.id);
+    assert.equal(response.payload.user.name, "Studio Artist");
+    assert.equal(response.payload.user.avatarUrl, artist.avatarUrl);
+    assert.equal(response.payload.user.bannerUrl, artist.bannerUrl);
+    assert.equal(response.payload.user.email, undefined);
+  } finally {
+    restoreArtist();
+  }
 });
 
 test("commission creation reports a missing artist, listing and package", async () => {
-  const restoreFindArtist = stubStatic(UserModel, "findById", () => ({ select: async () => null }));
+  const restoreFindArtist = stubStatic(UserModel, "findOne", () => ({ sort: async () => null }));
   try {
-    await withEnv({ ARTIST_USER_ID: objectId() }, async () => {
-      const response = createResponse();
-      response.locals = { userId: objectId() };
-      await commissionController.createCommission({
-        body: { listingId: objectId(), packageId: objectId(), description: "Valid" }
-      }, response);
-      assert.equal(response.statusCode, 503);
-    });
+    const response = createResponse();
+    response.locals = { userId: objectId() };
+    await commissionController.createCommission({
+      body: { listingId: objectId(), packageId: objectId(), description: "Valid" }
+    }, response);
+    assert.equal(response.statusCode, 503);
   } finally {
     restoreFindArtist();
   }
 
-  const restoreArtist = stubStatic(UserModel, "findById", () => ({
-    select: async () => ({ _id: new mongoose.Types.ObjectId(), role: "artist" })
+  const restoreArtist = stubStatic(UserModel, "findOne", () => ({
+    sort: async () => ({ _id: new mongoose.Types.ObjectId(), role: "artist" })
   }));
   try {
-    await withEnv({ ARTIST_USER_ID: objectId() }, async () => {
+    {
       const restoreMissing = stubStatic(ServiceListingModel, "findOne", async () => null);
       try {
         const response = createResponse();
@@ -462,7 +473,7 @@ test("commission creation reports a missing artist, listing and package", async 
       } finally {
         restorePackage();
       }
-    });
+    }
   } finally {
     restoreArtist();
   }

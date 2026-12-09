@@ -45,10 +45,9 @@ async function loadEditableProfile() {
   try {
     const result = await Artfolio.request("/users/me");
     const profile = result.user;
-    if (profile.role !== "admin" && profile.role !== "artist") {
-      Artfolio.showStatus(status, "Solo el administrador o un artista pueden editar este perfil.", "error");
-      form.querySelectorAll("input, textarea, button").forEach((field) => { field.disabled = true; });
-      bannerFileInput.disabled = true;
+    if (!Artfolio.isArtist(profile)) {
+      // Los clientes editan su perfil desde su propio panel.
+      window.location.replace("client-dashboard.html");
       return;
     }
 
@@ -91,6 +90,7 @@ form.addEventListener("submit", async (event) => {
       method: "PATCH",
       body: payload
     });
+    Artfolio.setStoredUser(result.user);
     Artfolio.showStatus(status, "Perfil actualizado.", "success");
     updateAvatar(result.user.name, result.user.avatarUrl);
   } catch (error) {

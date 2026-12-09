@@ -1,10 +1,10 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { getArtistUserId } from '../conf/env';
 import { CommissionModel, type ICommission } from '../models/Commission';
 import { ServiceListingModel } from '../models/ServiceListing';
 import { UserModel } from '../models/User';
 import { toCommissionDto } from '../utils/serializers';
+import { findStudioArtist } from '../utils/studioArtist';
 
 export const createCommission = async (req: Request, res: Response) => {
   const body: unknown = req.body;
@@ -32,15 +32,10 @@ export const createCommission = async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'La sesión no es válida; inicia sesión nuevamente.' });
   }
 
-  const artistId = getArtistUserId();
-  if (!artistId || !Types.ObjectId.isValid(artistId)) {
-    return res.status(503).json({ error: 'El administrador debe configurar ARTIST_USER_ID.' });
-  }
-
-  const artist = await UserModel.findById(artistId).select('_id role');
-  if (!artist || !['artist', 'admin'].includes(artist.role)) {
+  const artist = await findStudioArtist();
+  if (!artist) {
     return res.status(503).json({
-      error: 'ARTIST_USER_ID debe corresponder a una cuenta con rol artist o admin.'
+      error: 'Todavía no existe una cuenta de artista o administrador que reciba la comisión.'
     });
   }
 

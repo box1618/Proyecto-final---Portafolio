@@ -158,7 +158,7 @@ body {
   background:
     linear-gradient(155deg, rgba(242, 237, 227, .2), transparent 40%),
     linear-gradient(155deg, var(--olive), #2b3026);
-  color: var(--paper-soft);
+  color: var(--on-dark);
   font-family: var(--font-display);
   font-size: 31px;
   font-weight: 500;
@@ -187,7 +187,7 @@ body {
   margin-left: 5px;
   border-radius: 50%;
   background: var(--accent);
-  color: var(--paper-soft);
+  color: var(--on-dark);
   font-family: var(--font-body);
   font-size: 10px;
   vertical-align: 6px;
@@ -231,7 +231,7 @@ body {
   border: 1px solid var(--accent);
   border-radius: var(--radius);
   background: var(--accent);
-  color: var(--paper-soft);
+  color: var(--on-dark);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .12em;
@@ -541,8 +541,9 @@ body {
   border-radius: var(--radius);
   background:
     radial-gradient(circle at 88% 18%, rgba(178, 68, 44, .55) 0 10%, transparent 10.5%),
-    var(--ink);
-  color: var(--paper-soft);
+    var(--ink-fixed);
+  border: 1px solid var(--line);
+  color: var(--on-dark);
 }
 
 .about-strip .eyebrow { color: #d88a73; }
@@ -560,9 +561,9 @@ body {
 
 .about-strip .primary-button {
   flex-shrink: 0;
-  border-color: var(--paper-soft);
-  background: var(--paper-soft);
-  color: var(--ink);
+  border-color: var(--on-dark);
+  background: var(--on-dark);
+  color: var(--ink-fixed);
 }
 
 .about-strip .primary-button:hover {

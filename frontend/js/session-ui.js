@@ -14,12 +14,17 @@
     return anchor;
   }
 
+  function themeToggle() {
+    return window.ArtfolioTheme ? [window.ArtfolioTheme.createToggle()] : [];
+  }
+
   function render(user) {
     navs.forEach((nav) => {
       nav.replaceChildren();
 
       if (!user) {
         nav.append(
+          ...themeToggle(),
           link("session-login", loginHref, "Iniciar sesión"),
           link("session-register", registerHref, "Crear cuenta")
         );
@@ -45,7 +50,7 @@
         window.location.assign(loginHref);
       });
 
-      nav.append(greeting, dashboard, logout);
+      nav.append(...themeToggle(), greeting, dashboard, logout);
     });
   }
 
@@ -55,7 +60,7 @@
       const checking = document.createElement("span");
       checking.className = "session-user";
       checking.textContent = "Comprobando sesión…";
-      nav.append(checking);
+      nav.append(...themeToggle(), checking);
     });
   }
 

@@ -39,10 +39,6 @@ export function getJwtSecret(): string {
   return secret;
 }
 
-export function getArtistUserId(): string | undefined {
-  return process.env.ARTIST_USER_ID?.trim() || undefined;
-}
-
 /** Orígenes permitidos por CORS, separados por coma. Vacío = cualquier origen (desarrollo). */
 export function getAllowOrigin(): string | undefined {
   return process.env.ALLOW_ORIGIN?.trim() || undefined;

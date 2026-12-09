@@ -27,6 +27,17 @@ async function postJson(path, body, token) {
   });
 }
 
+/** Temporarily turns every artist/admin account into a client to test the "no artist" case. */
+async function withoutStudioAccounts(callback) {
+  const staff = await UserModel.find({ role: { $in: ["artist", "admin"] } }).select("_id role").lean();
+  await UserModel.updateMany({ _id: { $in: staff.map((user) => user._id) } }, { $set: { role: "client" } });
+  try {
+    return await callback();
+  } finally {
+    await Promise.all(staff.map((user) => UserModel.updateOne({ _id: user._id }, { $set: { role: user.role } })));
+  }
+}
+
 before(async () => {
   process.env.JWT_SECRET = testJwtSecret;
   if (process.env.TEST_MONGO_URI) {
@@ -51,7 +62,6 @@ before(async () => {
       avatarUrl: "https://res.cloudinary.com/example/image/upload/artfolio/avatars/artist.png",
       birthDate: new Date("1990-01-01T00:00:00.000Z")
     });
-    process.env.ARTIST_USER_ID = artist.id;
   }
   process.env.CLOUDINARY_CLOUD_NAME = "integration-cloud";
   process.env.CLOUDINARY_API_KEY = "integration-key";
@@ -547,25 +557,16 @@ test("public profiles omit private fields and fill artist defaults", { skip: !pr
   assert.equal(invalid.status, 404);
 });
 
-test("configured artist endpoint reports missing or invalid configuration", { skip: !process.env.TEST_MONGO_URI }, async () => {
-  const previous = process.env.ARTIST_USER_ID;
-  try {
-    delete process.env.ARTIST_USER_ID;
-    let response = await fetch(`${baseUrl}/api/users/artist`);
-    assert.equal(response.status, 503);
+test("studio artist endpoint finds the artist by role and reports when none exists", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  let response = await fetch(`${baseUrl}/api/users/artist`);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).user.id, artist.id);
 
-    process.env.ARTIST_USER_ID = "not-an-id";
-    response = await fetch(`${baseUrl}/api/users/artist`);
-    assert.equal(response.status, 503);
-
-    const client = await UserModel.findOne({ email: "integration-client@example.test" });
-    process.env.ARTIST_USER_ID = client.id;
+  await withoutStudioAccounts(async () => {
     response = await fetch(`${baseUrl}/api/users/artist`);
     assert.equal(response.status, 503);
     assert.match((await response.json()).error, /artista o administrador/);
-  } finally {
-    process.env.ARTIST_USER_ID = previous;
-  }
+  });
 });
 
 test("public and manageable service listings are available", { skip: !process.env.TEST_MONGO_URI }, async () => {
@@ -622,30 +623,17 @@ test("commission creation rejects inactive listings and unknown packages", { ski
   assert.equal(unknownPackage.status, 400);
 });
 
-test("commission creation requires a valid configured artist", { skip: !process.env.TEST_MONGO_URI }, async () => {
-  const previous = process.env.ARTIST_USER_ID;
-  const client = await UserModel.findOne({ email: "integration-client@example.test" });
+test("commission creation requires an artist or admin account", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const payload = {
     listingId: serviceListing.id,
     packageId: serviceListing.packages[0].id,
     description: "Valid commission"
   };
-  try {
-    delete process.env.ARTIST_USER_ID;
-    let response = await postJson("/api/commissions", payload, clientToken);
+  await withoutStudioAccounts(async () => {
+    const response = await postJson("/api/commissions", payload, clientToken);
     assert.equal(response.status, 503);
-
-    process.env.ARTIST_USER_ID = "not-an-id";
-    response = await postJson("/api/commissions", payload, clientToken);
-    assert.equal(response.status, 503);
-
-    process.env.ARTIST_USER_ID = client.id;
-    response = await postJson("/api/commissions", payload, clientToken);
-    assert.equal(response.status, 503);
-    assert.match((await response.json()).error, /artist o admin/);
-  } finally {
-    process.env.ARTIST_USER_ID = previous;
-  }
+    assert.match((await response.json()).error, /artista o administrador/);
+  });
 });
 
 test("admins see every commission and missing clients are returned as null", { skip: !process.env.TEST_MONGO_URI }, async () => {
