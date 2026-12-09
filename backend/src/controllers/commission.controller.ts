@@ -25,7 +25,7 @@ export const createCommission = async (req: Request, res: Response) => {
   const packageId = data.packageId;
   if (typeof listingId !== 'string' || !Types.ObjectId.isValid(listingId) ||
       typeof packageId !== 'string' || !Types.ObjectId.isValid(packageId)) {
-    return res.status(400).json({ error: 'Selecciona un servicio y paquete validos' });
+    return res.status(400).json({ error: 'Selecciona un servicio y paquete válidos.' });
   }
 
   const clientId = res.locals.userId;
