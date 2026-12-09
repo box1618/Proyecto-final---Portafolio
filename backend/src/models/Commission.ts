@@ -1,5 +1,11 @@
 import { Schema, model, Types, type Document } from 'mongoose';
 
+export interface ICommissionDelivery {
+  imageUrl: string;
+  message?: string;
+  deliveredAt: Date;
+}
+
 export interface ICommission extends Document {
   clientId: Types.ObjectId;
   artistId: Types.ObjectId;
@@ -20,7 +26,14 @@ export interface ICommission extends Document {
   status: 'pending' | 'accepted' | 'in_progress' | 'completed' | 'rejected';
   requestedAt: Date;
   completedAt?: Date;
+  delivery?: ICommissionDelivery;
 }
+
+const commissionDeliverySchema = new Schema<ICommissionDelivery>({
+  imageUrl: { type: String, required: true, trim: true },
+  message: { type: String, trim: true, maxlength: 500 },
+  deliveredAt: { type: Date, default: Date.now }
+}, { _id: false });
 
 const commissionSchema = new Schema<ICommission>({
   clientId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -45,7 +58,8 @@ const commissionSchema = new Schema<ICommission>({
     default: 'pending'
   },
   requestedAt: { type: Date, default: Date.now },
-  completedAt: { type: Date }
+  completedAt: { type: Date },
+  delivery: { type: commissionDeliverySchema, default: undefined }
 });
 
 export const CommissionModel = model<ICommission>('Commission', commissionSchema);

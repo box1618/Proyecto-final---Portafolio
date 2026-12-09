@@ -60,7 +60,7 @@ test("a signed-in client lands on the artists home and opens an artist page", as
   await expect(page.locator("#work-grid")).toContainText("E2E Starter Service");
 
   await page.locator(".work-artist").first().click();
-  await expect(page).toHaveURL(/index.html?id=/);
+  await expect(page).toHaveURL(/index\.html\?id=/);
   await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
 });
 
@@ -137,6 +137,25 @@ test("guest can open login from a service without filling the commission form", 
   await page.goto("/pages/service.html?slug=e2e-starter-service");
   await page.getByRole("button", { name: "Iniciar sesión y solicitar" }).click();
   await expect(page).toHaveURL(/login\.html\?returnTo=service\.html%3Fslug%3De2e-starter-service$/);
+});
+
+test("client sees the artwork delivered by the artist", async ({ page }) => {
+  await page.goto("/pages/login.html");
+  await page.locator("#email").fill("e2e-client@example.test");
+  await page.locator("#password").fill("e2e-client-password");
+  await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
+  await expect(page).toHaveURL(/home\.html$/);
+
+  await page.goto("/pages/client-dashboard.html");
+  await expect(page).toHaveURL(/client-dashboard\.html$/);
+
+  const card = page.locator(".order-card").filter({ hasText: "E2E Delivered Service" });
+  await expect(card).toContainText("Obra entregada");
+  await expect(card).toContainText("Ilustración final con los ajustes aplicados.");
+  await expect(card.locator(".delivery-media img")).toHaveAttribute(
+    "src",
+    "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivered.png"
+  );
 });
 
 test("guest registers, signs in, and submits a saved commission draft", async ({ page }) => {
@@ -216,4 +235,19 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
   await card.getByRole("button", { name: "Guardar estado" }).click();
   await expect(page.locator("#commissions-status")).toHaveText("Estado actualizado.");
   await expect(page.locator(".order-card").filter({ hasText: "E2E Starter Service" })).toContainText("Aceptada");
+
+  await card.locator('.delivery-form input[type="file"]').setInputFiles({
+    name: "final.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("png-bytes")
+  });
+  await card.locator(".delivery-form textarea").fill("Aquí tienes la ilustración final.");
+  await card.getByRole("button", { name: "Enviar trabajo" }).click();
+  await expect(page.locator("#commissions-status")).toHaveText("Trabajo enviado al cliente.");
+  await expect(card).toContainText("Obra entregada");
+  await expect(card).toContainText("Aquí tienes la ilustración final.");
+  await expect(card.locator(".delivery-media img")).toHaveAttribute(
+    "src",
+    "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivery.png"
+  );
 });

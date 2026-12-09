@@ -68,6 +68,51 @@
 .commission-message.error { color: var(--danger); }
 .commission-message.success { color: var(--success); }
 
+.delivery-form {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.delivery-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.delivery-form input[type="file"] {
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.delivery-form textarea {
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  outline: none;
+  background: var(--paper-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.delivery-form textarea:focus { border-color: var(--accent); }
+
+.delivery-button {
+  justify-self: start;
+  min-width: 150px;
+}
+
 @media (max-width: 640px) {
   .commission-actions { min-width: 0; }
+  .delivery-button { width: 100%; }
 }

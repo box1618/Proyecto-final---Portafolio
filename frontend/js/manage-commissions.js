@@ -92,6 +92,137 @@ function createStatusControls(commission) {
   return wrapper;
 }
 
+function canDeliver(commission) {
+  return !["pending", "rejected"].includes(commission.status);
+}
+
+function createDeliveryBlock(commission) {
+  const block = document.createElement("section");
+  block.className = "delivery-block";
+
+  const heading = document.createElement("div");
+  heading.className = "delivery-heading";
+  const title = document.createElement("h4");
+  title.textContent = commission.delivery ? "Obra entregada" : "Enviar obra al cliente";
+  heading.append(title);
+  if (commission.delivery?.deliveredAt) {
+    const date = document.createElement("span");
+    date.textContent = `Enviada el ${Artfolio.formatDate(commission.delivery.deliveredAt)}`;
+    heading.append(date);
+  }
+  block.append(heading);
+
+  if (commission.delivery?.imageUrl) {
+    const media = document.createElement("a");
+    media.className = "delivery-media";
+    media.href = commission.delivery.imageUrl;
+    media.target = "_blank";
+    media.rel = "noopener";
+    const image = document.createElement("img");
+    image.src = commission.delivery.imageUrl;
+    image.alt = `Obra entregada para ${commission.title}`;
+    image.loading = "lazy";
+    media.append(image);
+    block.append(media);
+
+    if (commission.delivery.message) {
+      const note = document.createElement("p");
+      note.className = "delivery-note";
+      note.textContent = commission.delivery.message;
+      block.append(note);
+    }
+  }
+
+  if (!canDeliver(commission)) {
+    const hint = document.createElement("p");
+    hint.className = "delivery-hint";
+    hint.textContent = "Acepta la solicitud para enviar el trabajo al cliente.";
+    block.append(hint);
+    return block;
+  }
+
+  const form = document.createElement("form");
+  form.className = "delivery-form";
+
+  const fileLabel = document.createElement("label");
+  fileLabel.textContent = commission.delivery ? "Reemplazar imagen" : "Imagen de la obra";
+  const file = document.createElement("input");
+  file.type = "file";
+  file.name = "image";
+  file.accept = "image/*";
+  file.required = true;
+  fileLabel.append(file);
+
+  const noteLabel = document.createElement("label");
+  noteLabel.textContent = "Mensaje para el cliente (opcional)";
+  const note = document.createElement("textarea");
+  note.name = "message";
+  note.maxLength = 500;
+  note.rows = 2;
+  note.placeholder = "Cuéntale qué incluye la entrega o cómo abrir el archivo.";
+  noteLabel.append(note);
+
+  const button = document.createElement("button");
+  button.className = "status-button delivery-button";
+  button.type = "submit";
+  button.textContent = commission.delivery ? "Reemplazar entrega" : "Enviar trabajo";
+
+  const message = document.createElement("p");
+  message.className = "commission-message";
+  message.setAttribute("role", "status");
+  message.hidden = true;
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+
+    const selected = file.files && file.files[0];
+    if (!selected) {
+      Artfolio.showStatus(message, "Selecciona la imagen de la obra.", "error");
+      return;
+    }
+    if (selected.size > 5 * 1024 * 1024) {
+      Artfolio.showStatus(message, "La imagen debe pesar 5 MB o menos.", "error");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("image", selected);
+    formData.append("message", note.value.trim());
+    button.disabled = true;
+    Artfolio.showStatus(message, "Enviando obra...", "");
+
+    try {
+      const result = await Artfolio.request(
+        `/commissions/${encodeURIComponent(commission.id)}/delivery`,
+        { method: "POST", body: formData }
+      );
+      commission.delivery = result.commission.delivery;
+      renderCommissions();
+      Artfolio.showStatus(commissionsStatus, "Trabajo enviado al cliente.", "success");
+    } catch (error) {
+      if (error && error.status === 401) {
+        Artfolio.goToLogin("manage-commissions.html");
+        return;
+      }
+      if (error && error.status === 403) {
+        window.location.replace("../index.html");
+        return;
+      }
+      Artfolio.showStatus(
+        message,
+        error instanceof Error ? error.message : "No se pudo enviar la obra.",
+        "error"
+      );
+      button.disabled = false;
+    }
+  });
+
+  form.append(fileLabel, noteLabel, button, message);
+  block.append(form);
+  return block;
+}
+
 function createCommissionCard(commission) {
   const card = document.createElement("article");
   card.className = "order-card";
@@ -141,7 +272,7 @@ function createCommissionCard(commission) {
   brief.textContent = commission.description;
 
   main.append(topline, meta, price, brief);
-  card.append(main, createStatusControls(commission));
+  card.append(main, createStatusControls(commission), createDeliveryBlock(commission));
   return card;
 }
 

@@ -878,3 +878,96 @@ test("service images validate files and return secure URLs", { skip: !process.en
     restoreCloudinary();
   }
 });
+
+test("artists send the finished artwork to the client", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const artistToken = createAuthToken(artist.id);
+  const listing = await ServiceListingModel.create({
+    slug: "integration-delivery",
+    category: "Test",
+    title: "Delivery test service",
+    description: "Service used to test artwork deliveries.",
+    rules: [],
+    images: [],
+    packages: [{
+      name: "Final",
+      description: "Finished artwork",
+      price: 120,
+      deliveryDays: 7,
+      included: "One finished piece"
+    }],
+    active: true,
+    displayOrder: 0
+  });
+
+  const createdResponse = await postJson("/api/commissions", {
+    listingId: String(listing._id),
+    packageId: String(listing.packages[0]._id),
+    description: "Brief for the delivery test"
+  }, clientToken);
+  assert.equal(createdResponse.status, 201);
+  const created = (await createdResponse.json()).commission;
+  const deliveryUrl = `${baseUrl}/api/commissions/${created.id}/delivery`;
+
+  const pending = await fetch(deliveryUrl, {
+    method: "POST",
+    headers: authHeaders(artistToken),
+    body: imageForm("image", "pending.png")
+  });
+  assert.equal(pending.status, 400);
+  assert.match((await pending.json()).error, /Acepta la solicitud/);
+
+  const forbidden = await fetch(deliveryUrl, {
+    method: "POST",
+    headers: authHeaders(clientToken),
+    body: imageForm("image", "client.png")
+  });
+  assert.equal(forbidden.status, 403);
+
+  const accepted = await patchJson(`/api/commissions/${created.id}/status`, { status: "accepted" }, artistToken);
+  assert.equal(accepted.status, 200);
+
+  const withoutFile = await fetch(deliveryUrl, {
+    method: "POST",
+    headers: authHeaders(artistToken),
+    body: new FormData()
+  });
+  assert.equal(withoutFile.status, 400);
+
+  stubCloudinary((callback) => callback(new Error("cloudinary down"), undefined));
+  try {
+    const failed = await fetch(deliveryUrl, {
+      method: "POST",
+      headers: authHeaders(artistToken),
+      body: imageForm("image", "final.png")
+    });
+    assert.equal(failed.status, 502);
+  } finally {
+    restoreCloudinary();
+  }
+
+  const imageUrl = "https://res.cloudinary.com/integration/image/upload/artfolio/deliveries/final.png";
+  const message = "Ilustración final con todos los ajustes aplicados.";
+  stubCloudinary((callback) => callback(null, { secure_url: imageUrl }));
+  try {
+    const form = imageForm("image", "final.png");
+    form.append("message", message);
+    const response = await fetch(deliveryUrl, {
+      method: "POST",
+      headers: authHeaders(artistToken),
+      body: form
+    });
+    assert.equal(response.status, 200);
+    const delivered = (await response.json()).commission;
+    assert.equal(delivered.delivery.imageUrl, imageUrl);
+    assert.equal(delivered.delivery.message, message);
+    assert.ok(delivered.delivery.deliveredAt);
+  } finally {
+    restoreCloudinary();
+  }
+
+  const clientList = await fetch(`${baseUrl}/api/commissions`, { headers: authHeaders(clientToken) });
+  assert.equal(clientList.status, 200);
+  const deliveredCommission = (await clientList.json()).commissions.find((item) => item.id === created.id);
+  assert.equal(deliveredCommission.delivery.imageUrl, imageUrl);
+  assert.equal(deliveredCommission.delivery.message, message);
+});

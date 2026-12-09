@@ -42,6 +42,41 @@ function toggleClientProfile(forceOpen) {
   clientProfileStatus.hidden = true;
 }
 
+function createDeliveryView(commission) {
+  const block = document.createElement("section");
+  block.className = "delivery-block";
+
+  const heading = document.createElement("div");
+  heading.className = "delivery-heading";
+  const title = document.createElement("h4");
+  title.textContent = "Obra entregada";
+  const date = document.createElement("span");
+  date.textContent = commission.delivery.deliveredAt
+    ? `Enviada el ${Artfolio.formatDate(commission.delivery.deliveredAt)}`
+    : "Entrega reciente";
+  heading.append(title, date);
+
+  const media = document.createElement("a");
+  media.className = "delivery-media";
+  media.href = commission.delivery.imageUrl;
+  media.target = "_blank";
+  media.rel = "noopener";
+  const image = document.createElement("img");
+  image.src = commission.delivery.imageUrl;
+  image.alt = `Obra entregada para ${commission.title}`;
+  image.loading = "lazy";
+  media.append(image);
+
+  block.append(heading, media);
+  if (commission.delivery.message) {
+    const note = document.createElement("p");
+    note.className = "delivery-note";
+    note.textContent = commission.delivery.message;
+    block.append(note);
+  }
+  return block;
+}
+
 function renderOrders() {
   ordersList.replaceChildren();
   const visibleOrders = commissions.filter((commission) => {
@@ -102,6 +137,7 @@ function renderOrders() {
     price.textContent = Artfolio.formatPrice(commission.budget || 0);
     main.append(topline, meta, price);
     card.append(main);
+    if (commission.delivery?.imageUrl) card.append(createDeliveryView(commission));
     ordersList.append(card);
   });
 }
