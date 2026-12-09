@@ -94,85 +94,135 @@ function createStatusControls(commission) {
   return wrapper;
 }
 
-// Cloudinary entrega el archivo como descarga si se agrega fl_attachment a la URL.
-function downloadUrl(url) {
-  return url.replace("/image/upload/", "/image/upload/fl_attachment/");
+function canDeliver(commission) {
+  return !["pending", "rejected"].includes(commission.status);
 }
 
-function createReferences(commission) {
-  const count = commission.referenceImageCount || 0;
-  if (!count) return null;
-  const icon = (name) => (window.ArtfolioTheme ? window.ArtfolioTheme.icon(name) : "");
-  const section = document.createElement("section");
-  section.className = "commission-references";
-
-  if (commission.referencesLocked) {
-    const locked = document.createElement("p");
-    locked.className = "references-locked";
-    locked.innerHTML = icon("lock");
-    locked.append(document.createTextNode(
-      `${count} ${count === 1 ? "imagen" : "imágenes"} de referencia. Acepta la solicitud para verlas y descargarlas.`
-    ));
-    section.append(locked);
-    return section;
-  }
+function createDeliveryBlock(commission) {
+  const block = document.createElement("section");
+  block.className = "delivery-block";
 
   const heading = document.createElement("div");
-  heading.className = "references-heading";
-  const title = document.createElement("p");
-  title.className = "references-title";
-  title.innerHTML = icon("image");
-  title.append(document.createTextNode(`Referencias del cliente (${count})`));
+  heading.className = "delivery-heading";
+  const title = document.createElement("h4");
+  title.textContent = commission.delivery ? "Obra entregada" : "Enviar obra al cliente";
   heading.append(title);
+  if (commission.delivery?.deliveredAt) {
+    const date = document.createElement("span");
+    date.textContent = `Enviada el ${Artfolio.formatDate(commission.delivery.deliveredAt)}`;
+    heading.append(date);
+  }
+  block.append(heading);
 
-  if (count > 1) {
-    const all = document.createElement("button");
-    all.type = "button";
-    all.className = "references-download-all";
-    all.innerHTML = icon("download");
-    all.append(document.createTextNode("Descargar todas"));
-    all.addEventListener("click", async () => {
-      for (const url of commission.referenceImages) {
-        const link = document.createElement("a");
-        link.href = downloadUrl(url);
-        link.download = "";
-        document.body.append(link);
-        link.click();
-        link.remove();
-        await new Promise((resolve) => setTimeout(resolve, 350));
-      }
-    });
-    heading.append(all);
+  if (commission.delivery?.imageUrl) {
+    const media = document.createElement("a");
+    media.className = "delivery-media";
+    media.href = commission.delivery.imageUrl;
+    media.target = "_blank";
+    media.rel = "noopener";
+    const image = document.createElement("img");
+    image.src = commission.delivery.imageUrl;
+    image.alt = `Obra entregada para ${commission.title}`;
+    image.loading = "lazy";
+    media.append(image);
+    block.append(media);
+
+    if (commission.delivery.message) {
+      const note = document.createElement("p");
+      note.className = "delivery-note";
+      note.textContent = commission.delivery.message;
+      block.append(note);
+    }
   }
 
-  const grid = document.createElement("ul");
-  grid.className = "references-grid";
-  commission.referenceImages.forEach((url, index) => {
-    const item = document.createElement("li");
-    const preview = document.createElement("a");
-    preview.className = "reference-thumb";
-    preview.href = url;
-    preview.target = "_blank";
-    preview.rel = "noopener";
-    preview.setAttribute("aria-label", `Ver referencia ${index + 1}`);
-    const image = document.createElement("img");
-    image.src = url;
-    image.alt = "";
-    image.loading = "lazy";
-    preview.append(image);
+  if (!canDeliver(commission)) {
+    const hint = document.createElement("p");
+    hint.className = "delivery-hint";
+    hint.textContent = "Acepta la solicitud para enviar el trabajo al cliente.";
+    block.append(hint);
+    return block;
+  }
 
-    const download = document.createElement("a");
-    download.className = "reference-download";
-    download.href = downloadUrl(url);
-    download.download = "";
-    download.title = "Descargar";
-    download.setAttribute("aria-label", `Descargar referencia ${index + 1}`);
-    download.innerHTML = icon("download");
-    item.append(preview, download);
-    grid.append(item);
+  const form = document.createElement("form");
+  form.className = "delivery-form";
+
+  const fileLabel = document.createElement("label");
+  fileLabel.textContent = commission.delivery ? "Reemplazar imagen" : "Imagen de la obra";
+  const file = document.createElement("input");
+  file.type = "file";
+  file.name = "image";
+  file.accept = "image/*";
+  file.required = true;
+  fileLabel.append(file);
+
+  const noteLabel = document.createElement("label");
+  noteLabel.textContent = "Mensaje para el cliente (opcional)";
+  const note = document.createElement("textarea");
+  note.name = "message";
+  note.maxLength = 500;
+  note.rows = 2;
+  note.placeholder = "Cuéntale qué incluye la entrega o cómo abrir el archivo.";
+  noteLabel.append(note);
+
+  const button = document.createElement("button");
+  button.className = "status-button delivery-button";
+  button.type = "submit";
+  button.textContent = commission.delivery ? "Reemplazar entrega" : "Enviar trabajo";
+
+  const message = document.createElement("p");
+  message.className = "commission-message";
+  message.setAttribute("role", "status");
+  message.hidden = true;
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+
+    const selected = file.files && file.files[0];
+    if (!selected) {
+      Artfolio.showStatus(message, "Selecciona la imagen de la obra.", "error");
+      return;
+    }
+    if (selected.size > 5 * 1024 * 1024) {
+      Artfolio.showStatus(message, "La imagen debe pesar 5 MB o menos.", "error");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("image", selected);
+    formData.append("message", note.value.trim());
+    button.disabled = true;
+    Artfolio.showStatus(message, "Enviando obra...", "");
+
+    try {
+      const result = await Artfolio.request(
+        `/commissions/${encodeURIComponent(commission.id)}/delivery`,
+        { method: "POST", body: formData }
+      );
+      commission.delivery = result.commission.delivery;
+      renderCommissions();
+      Artfolio.showStatus(commissionsStatus, "Trabajo enviado al cliente.", "success");
+    } catch (error) {
+      if (error && error.status === 401) {
+        Artfolio.goToLogin("manage-commissions.html");
+        return;
+      }
+      if (error && error.status === 403) {
+        window.location.replace("../index.html");
+        return;
+      }
+      Artfolio.showStatus(
+        message,
+        error instanceof Error ? error.message : "No se pudo enviar la obra.",
+        "error"
+      );
+      button.disabled = false;
+    }
   });
-  section.append(heading, grid);
-  return section;
+
+  form.append(fileLabel, noteLabel, button, message);
+  block.append(form);
+  return block;
 }
 
 function createCommissionCard(commission) {
@@ -224,9 +274,7 @@ function createCommissionCard(commission) {
   brief.textContent = commission.description;
 
   main.append(topline, meta, price, brief);
-  const references = createReferences(commission);
-  if (references) main.append(references);
-  card.append(main, createStatusControls(commission));
+  card.append(main, createStatusControls(commission), createDeliveryBlock(commission));
   return card;
 }
 

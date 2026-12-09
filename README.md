@@ -208,6 +208,7 @@ Roles `client`, `artist` y `admin`. El `passwordHash` tiene `select: false`, as�
 4. **El backend calcula el precio.** `createCommission` busca el servicio y el paquete en MongoDB, toma `selectedPackage.price` y lo guarda como `budget`. El precio que mande el navegador se ignora.
 5. **El cliente sigue el estado** en `client-dashboard.html` con `GET /api/commissions`, que solo devuelve sus propias comisiones.
 6. **El artista las gestiona** en `manage-commissions.html` con `PATCH /api/commissions/:id/status`, que solo permite cambiar comisiones asignadas a él.
+7. **El artista entrega la obra** desde la misma tarjeta con `POST /api/commissions/:id/delivery`: sube la imagen a Cloudinary y guarda la URL y un mensaje. El cliente la ve en `client-dashboard.html`.
 
 ---
 
@@ -345,6 +346,7 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. Acepta `referenceImages` (máx. 10 URLs subidas con la ruta de abajo). |
 | `POST` | `/api/commissions/references` | client | Sube hasta 10 imágenes de referencia (campo `images`, 5 MB c/u) a Cloudinary. |
 | `PATCH` | `/api/commissions/:id/status` | artist, admin | El artista actualiza las asignadas; el administrador puede actualizar cualquiera. |
+| `POST` | `/api/commissions/:id/delivery` | artist, admin | Envía la obra al cliente (imagen de máx. 5 MB + mensaje opcional). Requiere una comisión aceptada o en progreso. |
 | `GET` | `/api/services/manage` | artist, admin | Servicios editables, incluidos los inactivos. |
 | `POST` | `/api/services` | artist, admin | Crea un servicio con paquetes; queda a nombre de quien lo crea. Cada artista solo ve y edita los suyos; el admin, todos. |
 | `PUT` | `/api/services/:id` | artist, admin | Actualiza un servicio. |
