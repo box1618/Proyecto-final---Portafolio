@@ -4,7 +4,6 @@ const confirmForm = document.querySelector("#confirm-reset");
 const resetStatus = document.querySelector("#reset-status");
 
 if (token) {
-  history.replaceState(null, "", location.pathname);
   requestForm.hidden = true;
   confirmForm.hidden = false;
   document.querySelector("#request-another-reset").hidden = false;
@@ -31,6 +30,7 @@ activeForm.addEventListener("submit", async (event) => {
     Artfolio.showStatus(resetStatus, result.message, "success");
     if (token) {
       Artfolio.clearToken();
+      history.replaceState(null, "", location.pathname);
       confirmForm.reset();
       confirmForm.hidden = true;
     }

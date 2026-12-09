@@ -82,10 +82,9 @@ export function getMediaStorage(): 'mongo' | 'cloudinary' {
 }
 
 export function getPasswordResetConfig() {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.PASSWORD_RESET_FROM?.trim();
   const publicUrl = process.env.PUBLIC_FRONTEND_URL?.trim();
-  if (!apiKey || !from || !publicUrl || !URL.canParse(publicUrl)) return null;
+  if (!from || !publicUrl || !URL.canParse(publicUrl)) return null;
 
   const frontendUrl = new URL(publicUrl);
   const localHttp = frontendUrl.protocol === 'http:' &&
@@ -94,7 +93,18 @@ export function getPasswordResetConfig() {
   if (frontendUrl.protocol !== 'https:' && !localHttp) return null;
   if (frontendUrl.username || frontendUrl.password || frontendUrl.search || frontendUrl.hash) return null;
   if (!frontendUrl.pathname.endsWith('/')) frontendUrl.pathname += '/';
-  return { apiKey, from, frontendUrl };
+
+  const smtpUrl = process.env.SMTP_URL?.trim();
+  if (smtpUrl) {
+    if (!URL.canParse(smtpUrl)) return null;
+    const smtp = new URL(smtpUrl);
+    if (!['smtp:', 'smtps:'].includes(smtp.protocol) || !smtp.hostname ||
+        (smtp.pathname !== '' && smtp.pathname !== '/') || smtp.search || smtp.hash ||
+        Boolean(smtp.username) !== Boolean(smtp.password)) return null;
+    return { provider: 'smtp' as const, smtp, from, frontendUrl };
+  }
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  return apiKey ? { provider: 'resend' as const, apiKey, from, frontendUrl } : null;
 }
 
 /** Fails fast at startup when a required value is missing or invalid. */

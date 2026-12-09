@@ -7,12 +7,6 @@ body {
     var(--paper);
 }
 
-.edit-profile-nav {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-}
-
 .edit-profile-main {
   display: grid;
   min-height: calc(100vh - 78px);
@@ -194,11 +188,6 @@ body {
 .edit-profile-card .form-status.success { color: var(--success); }
 
 @media (max-width: 650px) {
-  .edit-profile-nav {
-    flex-wrap: wrap;
-    gap: 10px 16px;
-  }
-
   .edit-profile-main { padding: 26px 16px 50px; }
   .edit-profile-card { padding: 22px 18px; }
   .edit-profile-heading h1 { font-size: 31px; }

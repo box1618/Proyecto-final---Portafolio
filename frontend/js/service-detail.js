@@ -280,6 +280,12 @@ async function loadService() {
   }
   try {
     serviceViewer = await Artfolio.sessionUser();
+    if (Artfolio.isArtist(serviceViewer)) {
+      document.querySelectorAll("[data-service-back]").forEach((link) => {
+        link.href = "manage-services.html";
+        link.textContent = "Mis servicios";
+      });
+    }
     const result = await Artfolio.request(`/services/${encodeURIComponent(detailSlug)}`);
     if (!result.service || !Array.isArray(result.service.packages) || !result.service.packages.length) {
       throw new Error("Los datos del servicio están incompletos.");

@@ -35,61 +35,38 @@ function toggleClientProfile(forceOpen) {
 
   if (clientProfile) {
     document.querySelector("#profile-name").value = clientProfile.name || "";
-    document.querySelector("#profile-handle").value = clientProfile.handle || "";
     document.querySelector("#profile-bio").value = clientProfile.bio || "";
   }
   avatarFileInput.value = "";
   clientProfileStatus.hidden = true;
 }
 
-function createDeliveryView(commission) {
-  const block = document.createElement("section");
-  block.className = "delivery-block";
-
-  const heading = document.createElement("div");
-  heading.className = "delivery-heading";
-  const title = document.createElement("h4");
-  title.textContent = "Obra entregada";
-  const date = document.createElement("span");
-  date.textContent = commission.delivery.deliveredAt
-    ? `Enviada el ${Artfolio.formatDate(commission.delivery.deliveredAt)}`
-    : "Entrega reciente";
-  heading.append(title, date);
-
-  const media = document.createElement("a");
-  media.className = "delivery-media";
-  media.href = Artfolio.mediaUrl(commission.delivery.imageUrl);
-  media.target = "_blank";
-  media.rel = "noopener";
-  const image = document.createElement("img");
-  image.src = media.href;
-  image.alt = `Obra entregada para ${commission.title}`;
-  image.loading = "lazy";
-  media.append(image);
-
-  block.append(heading, media);
-  if (commission.delivery.message) {
-    const note = document.createElement("p");
-    note.className = "delivery-note";
-    note.textContent = commission.delivery.message;
-    block.append(note);
-  }
-  return block;
+function renderClientProfile(user) {
+  clientProfile = user;
+  document.querySelector("#client-name").textContent = user.name;
+  document.querySelector("#client-email").textContent = user.email;
+  const bio = document.querySelector("#client-bio");
+  bio.textContent = user.bio || "";
+  bio.hidden = !user.bio;
+  document.querySelector("#profile-name").value = user.name || "";
+  document.querySelector("#profile-bio").value = user.bio || "";
+  updateClientAvatar(user.name, user.avatarUrl);
+  editClientProfileButton.disabled = false;
 }
 
 function renderOrders() {
   ordersList.replaceChildren();
   const visibleOrders = commissions.filter((commission) => {
-    if (currentFilter === "completed") return commission.status === "completed";
-    if (currentFilter === "active") return !["completed", "rejected"].includes(commission.status);
+    if (currentFilter === "delivered") return CommissionCard.isDelivered(commission);
+    if (currentFilter === "active") return CommissionCard.isActive(commission);
     return true;
   });
 
   if (!visibleOrders.length) {
     Artfolio.showStatus(
       dashboardStatus,
-      currentFilter === "completed"
-        ? "Aún no tienes comisiones completadas."
+      currentFilter === "delivered"
+        ? "Aún no tienes obras entregadas."
         : currentFilter === "active"
           ? "No tienes solicitudes en progreso."
           : "Todavía no tienes solicitudes. Explora las comisiones para empezar.",
@@ -100,49 +77,15 @@ function renderOrders() {
 
   dashboardStatus.hidden = true;
   visibleOrders.forEach((commission) => {
-    const card = document.createElement("article");
-    card.className = "order-card";
-
-    const main = document.createElement("div");
-    main.className = "order-main";
-    const topline = document.createElement("div");
-    topline.className = "order-topline";
-    const title = document.createElement("h3");
-    title.textContent = commission.title || "Comisión sin título";
-    const badge = document.createElement("span");
-    badge.className = `status-badge${commission.status === "completed" ? " completed" : ""}${commission.status === "rejected" ? " rejected" : ""}`;
-    badge.textContent = Artfolio.statusLabel(commission.status);
-    topline.append(title, badge);
-
-    const meta = document.createElement("div");
-    meta.className = "order-meta";
-    const service = document.createElement("span");
-    service.textContent = commission.serviceName || "Comisión";
-    if (commission.packageName) {
-      const packageName = document.createElement("span");
-      packageName.textContent = `Paquete: ${commission.packageName}`;
-      meta.append(service, packageName);
-    } else {
-      meta.append(service);
-    }
+    const { card, body } = CommissionCard.build(commission);
     if (commission.referenceImageCount) {
-      const references = document.createElement("span");
+      const references = document.createElement("p");
+      references.className = "muted";
       references.textContent = `${commission.referenceImageCount} ${commission.referenceImageCount === 1 ? "imagen" : "imágenes"} de referencia`;
-      meta.append(references);
+      body.append(references);
     }
-    const date = document.createElement("span");
-    date.className = "order-date";
-    date.textContent = commission.status === "completed" && commission.completedAt
-      ? `Completada el ${Artfolio.formatDate(commission.completedAt)}`
-      : `Solicitada el ${Artfolio.formatDate(commission.requestedAt)}`;
-    meta.append(date);
-
-    const price = document.createElement("p");
-    price.className = "order-price";
-    price.textContent = Artfolio.formatPrice(commission.budget || 0);
-    main.append(topline, meta, price);
-    card.append(main);
-    if (commission.delivery?.imageUrl) card.append(createDeliveryView(commission));
+    const delivery = CommissionCard.delivery(commission);
+    if (delivery) body.append(delivery);
     ordersList.append(card);
   });
 }
@@ -170,7 +113,7 @@ async function loadClientDashboard() {
     ]);
 
     if (profileResult.user?.role !== "client") {
-      window.location.replace("../index.html");
+      window.location.replace("manage-commissions.html");
       return;
     }
     if (!Array.isArray(commissionsResult.commissions)) {
@@ -178,25 +121,14 @@ async function loadClientDashboard() {
     }
 
     Artfolio.setStoredUser(profileResult.user);
-    document.querySelector("#client-name").textContent = profileResult.user.name;
-    document.querySelector("#client-email").textContent = profileResult.user.email;
-    clientProfile = {
-      name: profileResult.user.name || "",
-      handle: profileResult.user.handle || "",
-      bio: profileResult.user.bio || "",
-      avatarUrl: profileResult.user.avatarUrl || ""
-    };
-    document.querySelector("#profile-name").value = clientProfile.name;
-    document.querySelector("#profile-handle").value = clientProfile.handle;
-    document.querySelector("#profile-bio").value = clientProfile.bio;
-    updateClientAvatar(profileResult.user.name || "", profileResult.user.avatarUrl);
+    renderClientProfile(profileResult.user);
     commissions = commissionsResult.commissions;
     document.querySelector("#total-count").textContent = String(commissions.length);
     document.querySelector("#active-count").textContent = String(
-      commissions.filter((commission) => !["completed", "rejected"].includes(commission.status)).length
+      commissions.filter(CommissionCard.isActive).length
     );
-    document.querySelector("#completed-count").textContent = String(
-      commissions.filter((commission) => commission.status === "completed").length
+    document.querySelector("#delivered-count").textContent = String(
+      commissions.filter(CommissionCard.isDelivered).length
     );
     renderOrders();
     openEditorFromHash();
@@ -229,19 +161,11 @@ clientProfileForm.addEventListener("submit", async (event) => {
       method: "PATCH",
       body: {
         name: document.querySelector("#profile-name").value.trim(),
-        handle: document.querySelector("#profile-handle").value.trim(),
         bio: document.querySelector("#profile-bio").value.trim()
       }
     });
-    clientProfile = {
-      ...clientProfile,
-      name: result.user.name,
-      handle: result.user.handle || "",
-      bio: result.user.bio || ""
-    };
-    document.querySelector("#client-name").textContent = result.user.name;
-    updateClientAvatar(result.user.name, result.user.avatarUrl);
-    Artfolio.setStoredUser(result.user);
+    renderClientProfile(result.user);
+    Artfolio.updateSessionProfile(result.user);
     Artfolio.showStatus(clientProfileStatus, "Perfil actualizado.", "success");
   } catch (error) {
     if (error && error.status === 401) {
@@ -277,8 +201,9 @@ avatarFileInput.addEventListener("change", async () => {
       method: "POST",
       body: formData
     });
-    clientProfile.avatarUrl = result.avatarUrl;
-    updateClientAvatar(document.querySelector("#profile-name").value.trim(), result.avatarUrl);
+    clientProfile = { ...clientProfile, avatarUrl: result.avatarUrl };
+    updateClientAvatar(clientProfile.name, result.avatarUrl);
+    Artfolio.updateSessionProfile(clientProfile);
     Artfolio.showStatus(clientProfileStatus, "Foto de perfil actualizada.", "success");
   } catch (error) {
     if (error && error.status === 401) {
@@ -295,7 +220,7 @@ avatarFileInput.addEventListener("change", async () => {
   }
 });
 
-// "Editar perfil" del menú de cuenta llega como client-dashboard.html#editar-perfil.
+// Conserva los enlaces anteriores que abren directamente la edición.
 function openEditorFromHash() {
   if (window.location.hash !== "#editar-perfil" || !clientProfile) return;
   toggleClientProfile(true);

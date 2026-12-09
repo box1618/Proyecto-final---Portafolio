@@ -11,6 +11,15 @@
   const registerHref = page("register.html");
   const icon = (name) => (window.ArtfolioTheme ? window.ArtfolioTheme.icon(name) : "");
   let menuCount = 0;
+  const artistPages = [
+    ["requests", "inbox", "Solicitudes recibidas", "manage-commissions.html"],
+    ["services", "layers", "Servicios", "manage-services.html"],
+    ["portfolio", "image", "Portafolio", "manage-portfolio.html"],
+    ["profile", "userPen", "Editar perfil", "edit-profile.html"],
+    ["public", "palette", "Perfil público", null]
+  ];
+  const publicProfile = (user) => `${base}index.html?id=${encodeURIComponent(user.id)}`;
+  const artistLink = (file, user) => file ? page(file) : publicProfile(user);
 
   function link(className, href, text) {
     const anchor = document.createElement("a");
@@ -51,19 +60,14 @@
 
   function menuLinks(user) {
     if (Artfolio.isArtist(user)) {
-      return [
-        menuItem("palette", "Mi página", `${base}index.html?id=${encodeURIComponent(user.id)}`),
-        menuItem("inbox", "Solicitudes recibidas", page("manage-commissions.html")),
-        menuItem("layers", "Mis servicios", page("manage-services.html")),
-        menuItem("image", "Mi portafolio", page("manage-portfolio.html")),
-        menuItem("userPen", "Editar perfil", page("edit-profile.html")),
-        menuItem("compass", "Explorar artistas", page("home.html"))
-      ];
+      const links = artistPages.map(([, symbol, label, file]) => menuItem(symbol, label, artistLink(file, user)));
+      if (user.role === "admin") links.push(menuItem("compass", "Explorar artistas", page("home.html")));
+      return links;
     }
     return [
       menuItem("compass", "Explorar artistas", page("home.html")),
       menuItem("list", "Mis solicitudes", page("client-dashboard.html")),
-      menuItem("userPen", "Editar perfil", page("client-dashboard.html#editar-perfil"))
+      menuItem("userPen", "Mi perfil", page("client-dashboard.html#perfil"))
     ];
   }
 
@@ -165,7 +169,24 @@
 
   function render(user) {
     document.querySelectorAll("[data-own-profile]").forEach((link) => {
-      link.href = Artfolio.isArtist(user) ? `${base}index.html?id=${encodeURIComponent(user.id)}` : `${base}pages/home.html`;
+      link.href = Artfolio.isArtist(user) ? publicProfile(user) : page("home.html");
+    });
+    document.querySelectorAll("[data-session-home]").forEach((link) => {
+      link.href = user?.role === "artist" ? page("manage-commissions.html") : page("home.html");
+    });
+    document.querySelectorAll("[data-public-nav]").forEach((nav) => {
+      nav.hidden = user?.role === "artist";
+    });
+    document.querySelectorAll("[data-artist-nav]").forEach((nav) => {
+      const current = nav.dataset.artistNav;
+      const show = current === "public" ? user?.role === "artist" : Artfolio.isArtist(user);
+      nav.hidden = !show;
+      if (!show) return;
+      nav.replaceChildren(...artistPages.map(([key, , text, file]) => {
+        const anchor = link(key === current ? "active" : "", artistLink(file, user), key === "requests" ? "Solicitudes" : text);
+        if (key === current) anchor.setAttribute("aria-current", "page");
+        return anchor;
+      }));
     });
     navs.forEach((nav) => {
       nav.replaceChildren();
@@ -194,6 +215,7 @@
   }
 
   const token = Artfolio.getToken();
+  window.addEventListener("artfolio:profile-updated", (event) => render(event.detail));
   window.addEventListener("storage", (event) => {
     if (event.storageArea !== localStorage || Artfolio.getToken() === token) return;
     // Re-run each page's access checks before displaying the new session.

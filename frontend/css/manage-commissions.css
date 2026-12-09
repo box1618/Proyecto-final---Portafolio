@@ -1,62 +1,8 @@
-.commission-brief {
-  max-width: 62ch;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
-  white-space: pre-line;
-}
-
 .commission-actions {
-  display: grid;
-  min-width: 170px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-}
-
-.commission-actions label {
-  display: grid;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-
-.status-select {
-  min-height: 38px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  outline: none;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: 11px;
-}
-
-.status-select:focus { border-color: var(--accent); }
-
-.status-button {
-  min-height: 38px;
-  padding: 8px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 2px;
-  background: var(--accent);
-  color: var(--on-dark);
-  font: 700 10px/1.2 var(--font-body);
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.status-button:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
-
-.status-button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
 }
 
 .commission-message {
@@ -70,10 +16,12 @@
 
 .delivery-form {
   display: grid;
+  width: min(100%, 600px);
   gap: 10px;
-  padding: 14px;
+  padding: 18px;
   border: 1px solid var(--line);
-  background: var(--paper);
+  border-radius: var(--radius);
+  background: var(--paper-soft);
 }
 
 .delivery-form label {
@@ -113,7 +61,6 @@
 }
 
 @media (max-width: 640px) {
-  .commission-actions { min-width: 0; }
   .delivery-button { width: 100%; }
 }
 

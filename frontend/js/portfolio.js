@@ -99,7 +99,12 @@ async function loadPortfolio() {
   try {
     const id = encodeURIComponent(portfolioId);
     const query = `?id=${id}`;
-    const result = await Artfolio.request(`/users/${id}`, { token: null });
+    const self = await Artfolio.sessionUser();
+    if (self?.role === "artist" && self.id !== portfolioId) {
+      window.location.replace(`portfolio.html?id=${encodeURIComponent(self.id)}`);
+      return;
+    }
+    const result = await Artfolio.request(`/users/${id}`);
     if (!Artfolio.isArtist(result.user)) throw new Error("No se encontró el portafolio de este artista.");
     const about = document.querySelector("[data-portfolio-about]");
     about.href = `../index.html${query}#about`;
@@ -107,7 +112,6 @@ async function loadPortfolio() {
     document.querySelector(".profile-tabs [aria-current='page']").href = `portfolio.html${query}`;
     portfolioStatus.hidden = true;
     renderPortfolio(result.user);
-    const self = await Artfolio.sessionUser().catch(() => undefined);
     if (self !== undefined && Artfolio.canViewArtistServices(self, result.user.id)) {
       const commissions = document.querySelector("[data-portfolio-commissions]");
       commissions.href = `../index.html${query}`;

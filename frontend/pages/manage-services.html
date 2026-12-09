@@ -11,22 +11,16 @@
 </head>
 <body data-base="../">
   <header class="manager-header">
-    <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
-    <nav class="dashboard-nav" aria-label="Navegación de artista">
-      <a href="manage-commissions.html">Solicitudes</a>
-      <a class="active" href="manage-services.html" aria-current="page">Servicios</a>
-      <a href="manage-portfolio.html">Portafolio</a>
-      <a href="edit-profile.html">Editar perfil</a>
-      <a href="home.html" data-own-profile>Perfil público</a>
-    </nav>
+    <a class="brand" href="manage-commissions.html" data-session-home>Artfolio <span>Studio</span></a>
+    <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="services" hidden></nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main class="manager">
     <header class="manager-intro">
       <p class="eyebrow">PANEL DE ARTISTA</p>
-      <h1>Gestionar comisiones</h1>
-      <p>Actualiza precios, reglas, imágenes y contenido. Los cambios se guardan en MongoDB y aparecen en tu perfil público.</p>
+      <h1>Mis servicios</h1>
+      <p>Gestiona las comisiones que ofreces en tu perfil público.</p>
     </header>
 
     <div class="manager-layout">

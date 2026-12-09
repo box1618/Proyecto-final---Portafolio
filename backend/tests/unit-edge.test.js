@@ -404,6 +404,7 @@ test("studio artist profile is resolved from the account role", async () => {
   });
   try {
     const response = createResponse();
+    response.locals = {};
     await userController.getStudioArtistProfile({}, response);
     assert.equal(response.statusCode, 503);
     assert.deepEqual(query, { role: { $in: ["artist", "admin"] } });
@@ -422,6 +423,7 @@ test("studio artist profile is resolved from the account role", async () => {
   const restoreArtist = stubStatic(UserModel, "findOne", () => ({ sort: async () => artist }));
   try {
     const response = createResponse();
+    response.locals = {};
     await userController.getStudioArtistProfile({}, response);
     assert.equal(response.statusCode, 200);
     assert.equal(response.payload.user.id, artist.id);
@@ -701,7 +703,7 @@ test("artists only receive reference image links once the commission is accepted
   assert.equal(pending.referenceImageCount, 1);
   assert.equal(pending.referencesLocked, true);
 
-  for (const status of ["accepted", "in_progress", "completed"]) {
+  for (const status of ["accepted", "in_progress", "delivered", "completed"]) {
     const unlocked = withReferenceAccess({ status, referenceImages: images }, "artist");
     assert.deepEqual(unlocked.referenceImages, images);
     assert.equal(unlocked.referencesLocked, false);

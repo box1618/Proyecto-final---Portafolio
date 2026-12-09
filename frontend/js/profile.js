@@ -45,7 +45,12 @@ async function loadProfile() {
   if (!profileId) return;
   let profile;
   try {
-    ({ user: profile } = await Artfolio.request(`/users/${encodeURIComponent(profileId)}`, { token: null }));
+    const self = await Artfolio.sessionUser();
+    if (self?.role === "artist" && self.id !== profileId) {
+      window.location.replace(`index.html?id=${encodeURIComponent(self.id)}`);
+      return false;
+    }
+    ({ user: profile } = await Artfolio.request(`/users/${encodeURIComponent(profileId)}`));
     if (!Artfolio.isArtist(profile)) throw new Error("No se encontró el artista.");
   } catch {
     document.getElementById("profile-name").textContent = "Perfil no disponible";

@@ -25,6 +25,7 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
 };
 
 export const optionalAuth: RequestHandler = (req, res, next) => {
+  res.vary('Authorization').set('Cache-Control', 'private, no-store');
   if (req.get('authorization') === undefined) return next();
   return requireAuth(req, res, next);
 };

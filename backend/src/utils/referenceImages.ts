@@ -6,7 +6,7 @@ export const MAX_REFERENCE_IMAGES = 10;
 export const REFERENCE_IMAGE_FOLDER = 'artfolio/references';
 
 /** Estados en los que el artista ya aceptó la comisión y puede descargar las referencias. */
-const UNLOCKED_STATUSES = ['accepted', 'in_progress', 'completed'];
+const UNLOCKED_STATUSES = ['accepted', 'in_progress', 'delivered', 'completed'];
 
 function referenceSignature(asset: string) {
   return createHmac('sha256', getJwtSecret()).update(`commission-reference:${asset}`).digest();
