@@ -277,6 +277,10 @@ npm run seed:services
 
 El seed solo agrega los servicios que todavía no existen; no sobrescribe cambios.
 
+Con una cuenta de artista ya creada, `npm run seed:portfolio -- correo@ejemplo.com` agrega cuatro obras de muestra a esa cuenta. Las reproducciones son de dominio público y proceden de The Met Open Access: [Hokusai](https://www.metmuseum.org/art/collection/search/45434), [David](https://www.metmuseum.org/art/collection/search/436105), [Bruegel](https://www.metmuseum.org/art/collection/search/435809) y [Van Gogh](https://www.metmuseum.org/art/collection/search/437984).
+
+El directorio de artistas enlaza a cada perfil y galería. Desde **Mi portafolio**, cada artista puede publicar o quitar obras de su propia galería pública. La subida de archivos usa Cloudinary; para publicar por URL no se necesitan sus credenciales. En ambos casos la galería enmarca las imágenes automáticamente.
+
 ### 6. Arrancar el proyecto
 
 En una terminal:

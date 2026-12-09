@@ -55,6 +55,7 @@
         menuItem("palette", "Mi página", `${base}index.html?id=${encodeURIComponent(user.id)}`),
         menuItem("inbox", "Solicitudes recibidas", page("manage-commissions.html")),
         menuItem("layers", "Mis servicios", page("manage-services.html")),
+        menuItem("image", "Mi portafolio", page("manage-portfolio.html")),
         menuItem("userPen", "Editar perfil", page("edit-profile.html")),
         menuItem("compass", "Explorar artistas", page("home.html"))
       ];
@@ -163,6 +164,9 @@
   }
 
   function render(user) {
+    document.querySelectorAll("[data-own-profile]").forEach((link) => {
+      link.href = Artfolio.isArtist(user) ? `${base}index.html?id=${encodeURIComponent(user.id)}` : `${base}pages/home.html`;
+    });
     navs.forEach((nav) => {
       nav.replaceChildren();
 

@@ -4,7 +4,7 @@ import { getCloudinaryConfig } from '../conf/env';
 import { UserModel } from '../models/User';
 import { HttpError } from '../utils/httpError';
 
-function uploadProfileImage(buffer: Buffer, folder: string, label: string): Promise<string> {
+export function uploadProfileImage(buffer: Buffer, folder: string, label: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       { folder, resource_type: 'image' },

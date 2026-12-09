@@ -546,10 +546,10 @@ test("public profiles omit private fields and fill artist defaults", { skip: !pr
   const bareResponse = await fetch(`${baseUrl}/api/users/${bareArtist.id}`);
   assert.equal(bareResponse.status, 200);
   const bare = (await bareResponse.json()).user;
-  assert.equal(bare.handle, "artfoliostudio");
-  assert.equal(bare.artistTitle, "Artista digital / concept artist");
-  assert.match(bare.bio, /Diseño mundos/);
-  assert.match(bare.responseTime, /1-2 días/);
+  assert.equal(bare.handle, undefined);
+  assert.equal(bare.artistTitle, "Artista");
+  assert.equal(bare.bio, undefined);
+  assert.equal(bare.responseTime, undefined);
 
   const missing = await fetch(`${baseUrl}/api/users/${new mongoose.Types.ObjectId()}`);
   assert.equal(missing.status, 404);
@@ -862,6 +862,98 @@ test("profile image uploads report Cloudinary failures", { skip: !process.env.TE
     assert.equal(response.status, 502);
   } finally {
     restoreCloudinary();
+  }
+});
+
+test("artists curate a portfolio that is visible on their public profile", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const artistToken = createAuthToken(artist.id);
+
+  const anonymous = await fetch(`${baseUrl}/api/users/me/portfolio`, {
+    method: "POST",
+    body: new FormData()
+  });
+  assert.equal(anonymous.status, 401);
+
+  const asClient = await fetch(`${baseUrl}/api/users/me/portfolio`, {
+    method: "POST",
+    headers: authHeaders(clientToken),
+    body: new FormData()
+  });
+  assert.equal(asClient.status, 403);
+
+  const otherArtist = await UserModel.create({
+    name: "Portfolio Artist",
+    email: "portfolio-artist@example.test",
+    passwordHash: "unused-test-password",
+    role: "artist"
+  });
+  stubCloudinary((callback) => callback(null, {
+    secure_url: "https://res.cloudinary.com/integration/image/upload/portfolio.png"
+  }));
+  try {
+    const form = new FormData();
+    form.append("title", "Obra de integración");
+    form.append("category", "Ilustración");
+    form.append("description", "Una obra de prueba para el portafolio.");
+    form.append("year", "2026");
+    form.append("medium", "Digital");
+    form.append("image", new Blob(["image-bytes"], { type: "image/png" }), "obra.png");
+
+    const created = await fetch(`${baseUrl}/api/users/me/portfolio`, {
+      method: "POST",
+      headers: authHeaders(artistToken),
+      body: form
+    });
+    assert.equal(created.status, 201);
+    const body = await created.json();
+    assert.ok(body.work.id);
+    assert.equal(body.work._id, undefined);
+    assert.equal(body.work.imageUrl, "https://res.cloudinary.com/integration/image/upload/portfolio.png");
+
+    const publicProfile = await fetch(`${baseUrl}/api/users/${artist.id}`);
+    const publicBody = await publicProfile.json();
+    const listed = publicBody.user.portfolio.find((work) => work.id === body.work.id);
+    assert.ok(listed, "the public profile should expose the uploaded work");
+    assert.equal(listed._id, undefined);
+    assert.equal(listed.title, "Obra de integración");
+    assert.equal(listed.medium, "Digital");
+
+    const otherProfile = await fetch(`${baseUrl}/api/users/${otherArtist.id}`);
+    assert.deepEqual((await otherProfile.json()).user.portfolio, []);
+
+    const foreignDelete = await fetch(`${baseUrl}/api/users/me/portfolio/${body.work.id}`, {
+      method: "DELETE",
+      headers: authHeaders(createAuthToken(otherArtist.id))
+    });
+    assert.equal(foreignDelete.status, 404);
+
+    const invalid = new FormData();
+    invalid.append("category", "Ilustración");
+    invalid.append("image", new Blob(["image-bytes"], { type: "image/png" }), "obra.png");
+    const rejected = await fetch(`${baseUrl}/api/users/me/portfolio`, {
+      method: "POST",
+      headers: authHeaders(artistToken),
+      body: invalid
+    });
+    assert.equal(rejected.status, 400);
+
+    const removed = await fetch(`${baseUrl}/api/users/me/portfolio/${body.work.id}`, {
+      method: "DELETE",
+      headers: authHeaders(artistToken)
+    });
+    assert.equal(removed.status, 200);
+
+    const after = await (await fetch(`${baseUrl}/api/users/${artist.id}`)).json();
+    assert.equal(after.user.portfolio.some((work) => work.id === body.work.id), false);
+
+    const missing = await fetch(`${baseUrl}/api/users/me/portfolio/${body.work.id}`, {
+      method: "DELETE",
+      headers: authHeaders(artistToken)
+    });
+    assert.equal(missing.status, 404);
+  } finally {
+    restoreCloudinary();
+    await UserModel.deleteOne({ _id: otherArtist._id });
   }
 });
 

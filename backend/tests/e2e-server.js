@@ -19,9 +19,11 @@ const { ServiceListingModel } = require("../dist/models/ServiceListing");
 const { CommissionModel } = require("../dist/models/Commission");
 const serverClosers = [];
 
-cloudinary.uploader.upload_stream = (_options, callback) => ({
+cloudinary.uploader.upload_stream = ({ folder }, callback) => ({
   end: () => callback(null, {
-    secure_url: "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivery.png"
+    secure_url: folder === "artfolio/portfolio"
+      ? `http://localhost:${frontendPort}/images/portfolio/ola-kanagawa.jpg`
+      : "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivery.png"
   })
 });
 
@@ -53,7 +55,19 @@ async function start() {
     avatarUrl: "https://res.cloudinary.com/example/image/upload/artfolio/avatars/e2e-artist.png",
     birthDate: new Date("1990-01-01T00:00:00.000Z")
   });
+  await UserModel.create({
+    name: "E2E Second Artist",
+    email: "e2e-second-artist@example.test",
+    passwordHash: await bcrypt.hash("e2e-artist-password", 10),
+    role: "artist",
+    portfolio: [{
+      title: "Retrato del segundo artista",
+      category: "Retrato",
+      imageUrl: "/images/portfolio/berceuse.jpg"
+    }]
+  });
   const listing = await ServiceListingModel.create({
+    artistId: artist._id,
     slug: "e2e-starter-service",
     category: "E2E",
     title: "E2E Starter Service",

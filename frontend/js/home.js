@@ -69,12 +69,15 @@ function createArtistCard(artist, serviceCount) {
   name.href = artistHref(artist);
   const handle = el("p", "artist-handle", artist.handle ? `@${artist.handle}` : "");
   const title = el("p", "artist-title", artist.artistTitle || "Artista");
+  const portfolio = el("a", "artist-portfolio-link", "Ver portafolio");
+  portfolio.href = `portfolio.html?id=${encodeURIComponent(artist.id)}`;
+  portfolio.setAttribute("aria-label", `Ver portafolio de ${artist.name}`);
   const stats = el("p", "artist-stats");
   stats.append(
     el("strong", "", String(serviceCount)),
     document.createTextNode(serviceCount === 1 ? " comisión abierta" : " comisiones abiertas")
   );
-  body.append(avatarCircle(artist, "artist-avatar"), name, handle, title, stats);
+  body.append(avatarCircle(artist, "artist-avatar"), name, handle, title, stats, portfolio);
 
   card.append(banner, body);
   return card;
