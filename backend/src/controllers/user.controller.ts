@@ -176,9 +176,14 @@ export const registerUser = async (req: Request, res: Response) => {
   const password = typeof data.password === 'string' ? data.password : '';
   const repeatPassword = typeof data.repeatPassword === 'string' ? data.repeatPassword : '';
   const birthDate = parseAdultBirthDate(data.birthDate);
+  // Tipo de cuenta elegido en el registro. Nunca se acepta 'admin' ni el campo 'role'.
+  const accountType = data.accountType === undefined ? 'client' : data.accountType;
 
   if (!name || name.length > 50) {
     return res.status(400).json({ error: 'El nombre es obligatorio y debe tener máximo 50 caracteres.' });
+  }
+  if (accountType !== 'client' && accountType !== 'artist') {
+    return res.status(400).json({ error: 'Elige si quieres una cuenta de cliente o de artista.' });
   }
   if (!isValidEmail(email)) {
     return res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
@@ -202,7 +207,15 @@ export const registerUser = async (req: Request, res: Response) => {
     }
 
     const passwordHash = await bcrypt.hash(password, getBcryptSaltRounds());
-    const user = await UserModel.create({ name, email, passwordHash, birthDate, role: 'client' });
+    const user = await UserModel.create({
+      name,
+      email,
+      passwordHash,
+      birthDate,
+      role: accountType,
+      // El nombre de usuario sirve de @handle inicial para el perfil público del artista.
+      ...(accountType === 'artist' ? { handle: toHandle(name) } : {})
+    });
 
     return res.status(201).json({
       message: 'Usuario registrado exitosamente.',
@@ -241,6 +254,19 @@ export const loginUser = async (req: Request, res: Response) => {
     token: createAuthToken(user.id)
   });
 };
+
+/** Convierte el nombre en un @handle válido (letras, números, punto, guion y guion bajo). */
+function toHandle(name: string): string | undefined {
+  const handle = name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/^@/, '')
+    .replace(/\s+/g, '.')
+    .replace(/[^a-zA-Z0-9._-]/g, '')
+    .slice(0, 30)
+    .toLowerCase();
+  return handle || undefined;
+}
 
 function isDuplicateKeyError(error: unknown): boolean {
   return Boolean(

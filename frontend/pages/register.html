@@ -29,14 +29,34 @@
         <div class="logo-icon" aria-hidden="true">
           <i class="fa-solid fa-palette"></i>
         </div>
-        <p class="subtitle">Portal privado · Registro de cliente</p>
+        <p class="subtitle">Portal privado · Registro</p>
         <h1 id="register-title">Crea tu cuenta</h1>
         <p class="description">
-          Gestiona tus comisiones, supervisa revisiones y descarga entregables en alta resolución.
+          Encarga comisiones como cliente u ofrece tus servicios como artista.
         </p>
       </header>
 
       <form class="register-form" data-auth-form="register">
+        <fieldset class="account-type">
+          <legend>¿Cómo quieres usar Artfolio?</legend>
+          <label class="account-option">
+            <input type="radio" name="accountType" value="client" checked>
+            <span class="account-option-body">
+              <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+              <strong>Soy cliente</strong>
+              <small>Quiero encargar comisiones y seguir su avance.</small>
+            </span>
+          </label>
+          <label class="account-option">
+            <input type="radio" name="accountType" value="artist">
+            <span class="account-option-body">
+              <i class="fa-solid fa-paintbrush" aria-hidden="true"></i>
+              <strong>Soy artista</strong>
+              <small>Quiero publicar mis servicios y recibir solicitudes.</small>
+            </span>
+          </label>
+        </fieldset>
+
         <div class="form-group">
           <label for="username">Nombre de usuario</label>
           <div class="input-wrapper">
@@ -50,7 +70,7 @@
           <label for="email">Correo electrónico</label>
           <div class="input-wrapper">
             <i class="fa-regular fa-envelope input-icon" aria-hidden="true"></i>
-            <input type="email" id="email" name="email" placeholder="cliente@dominio.com" autocomplete="email" required>
+            <input type="email" id="email" name="email" placeholder="tu@correo.com" autocomplete="email" required>
           </div>
           <span class="form-hint">Asociado a facturación, licencias comerciales y notificaciones de avances.</span>
         </div>

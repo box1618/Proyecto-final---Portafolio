@@ -293,7 +293,9 @@ test("user controller rejects invalid registration and login payloads", async ()
     { name: "Name", email: "bad", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-01-01" },
     { name: "Name", email: "artist@example.test", password: "weak", repeatPassword: "weak", birthDate: "2000-01-01" },
     { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass2", birthDate: "2000-01-01" },
-    { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-02-30" }
+    { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-02-30" },
+    { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-01-01", accountType: "admin" },
+    { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-01-01", accountType: ["artist"] }
   ];
   for (const body of invalidRegistrationBodies) {
     const response = createResponse();

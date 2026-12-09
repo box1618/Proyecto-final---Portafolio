@@ -299,10 +299,9 @@ Abre `http://localhost:5500`. El API queda en `http://localhost:3000`. Si cambia
 
 ### 7. Crear la cuenta de artista
 
-1. Regístrate desde el sitio (la cuenta se crea como `client`).
-2. En MongoDB, cambia su `role` a `artist` (o `admin`).
+En el registro elige **Soy artista** (o abre `pages/register.html?tipo=artista`). La cuenta se guarda con rol `artist`, se inicia sesión automáticamente y se abre el panel de artista. Una cuenta `admin` solo se puede crear cambiando el `role` directamente en MongoDB.
 
-No hace falta configurar ningún `_id` en el `.env`: el backend busca la cuenta con rol `artist` (si no hay, usa la de `admin`) para mostrar el perfil público y asignarle las comisiones. Si existen varias, usa la más antigua.
+No hace falta configurar ningún `_id` en el `.env`: el **artista principal** (el que aparece en la portada y recibe los servicios antiguos sin dueño) es la cuenta `artist` o `admin` más antigua. Los artistas que se registran después no lo reemplazan.
 
 ### Scripts disponibles
 
@@ -330,9 +329,9 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | Método | Ruta | Descripción |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Comprueba que el API responde. |
-| `POST` | `/api/users/register` | Registra un cliente. Limitado a 10 intentos por 15 minutos. |
+| `POST` | `/api/users/register` | Registra una cuenta. `accountType` puede ser `client` (por defecto) o `artist`; nunca `admin`. Devuelve un token para iniciar sesión. Limitado a 10 intentos por 15 minutos. |
 | `POST` | `/api/users/login` | Inicia sesión y devuelve un JWT. Limitado a 10 intentos por 15 minutos. |
-| `GET` | `/api/users/artist` | Perfil público del artista (la cuenta con rol `artist`, o `admin` si no hay artista). |
+| `GET` | `/api/users/artist` | Perfil público del artista principal (la cuenta `artist` o `admin` más antigua). |
 | `GET` | `/api/users/artists` | Lista pública de artistas para la página de inicio. |
 | `GET` | `/api/users/:id` | Perfil público de un usuario. |
 | `GET` | `/api/services` | Servicios activos del catálogo. Con `?artist=<id>` devuelve solo los de ese artista (los servicios antiguos sin dueño cuentan como del artista principal). |
