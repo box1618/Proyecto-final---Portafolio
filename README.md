@@ -341,8 +341,9 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `PATCH` | `/api/users/me` | Cualquiera | Actualiza el perfil propio. |
 | `POST` | `/api/users/me/avatar` | Cualquiera | Sube avatar (máx. 5 MB). |
 | `POST` | `/api/users/me/banner` | artist, admin | Sube banner (máx. 5 MB). |
-| `GET` | `/api/commissions` | Cualquiera | Cliente: las suyas. Artista: las asignadas. Admin: todas. |
-| `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. |
+| `GET` | `/api/commissions` | Cualquiera | Cliente: las suyas. Artista: las asignadas. Admin: todas. El artista solo recibe los enlaces de las referencias cuando la comisión está aceptada, en progreso o completada. |
+| `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. Acepta `referenceImages` (máx. 10 URLs subidas con la ruta de abajo). |
+| `POST` | `/api/commissions/references` | client | Sube hasta 10 imágenes de referencia (campo `images`, 5 MB c/u) a Cloudinary. |
 | `PATCH` | `/api/commissions/:id/status` | artist, admin | El artista actualiza las asignadas; el administrador puede actualizar cualquiera. |
 | `GET` | `/api/services/manage` | artist, admin | Servicios editables, incluidos los inactivos. |
 | `POST` | `/api/services` | artist, admin | Crea un servicio con paquetes; queda a nombre de quien lo crea. Cada artista solo ve y edita los suyos; el admin, todos. |

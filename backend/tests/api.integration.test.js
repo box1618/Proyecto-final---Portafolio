@@ -673,6 +673,41 @@ test("commission creation requires an artist or admin account", { skip: !process
   });
 });
 
+test("reference images are attached by the client and unlocked for the artist on acceptance", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const unauthenticated = await fetch(`${baseUrl}/api/commissions/references`, { method: "POST" });
+  assert.equal(unauthenticated.status, 401);
+
+  const reference = "https://res.cloudinary.com/integration-cloud/image/upload/v1/artfolio/references/ref.png";
+  const created = await postJson("/api/commissions", {
+    listingId: serviceListing.id,
+    packageId: serviceListing.packages[0].id,
+    description: "With references",
+    referenceImages: [reference]
+  }, clientToken);
+  assert.equal(created.status, 201);
+  const { commission } = await created.json();
+  assert.equal(commission.referenceImageCount, 1);
+
+  const artistToken = createAuthToken(artist.id);
+  const findMine = async () => {
+    const response = await fetch(`${baseUrl}/api/commissions`, { headers: authHeaders(artistToken) });
+    return (await response.json()).commissions.find((item) => item.id === commission.id);
+  };
+  const locked = await findMine();
+  assert.deepEqual(locked.referenceImages, []);
+  assert.equal(locked.referencesLocked, true);
+
+  const accepted = await fetch(`${baseUrl}/api/commissions/${commission.id}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...authHeaders(artistToken) },
+    body: JSON.stringify({ status: "accepted" })
+  });
+  assert.deepEqual((await accepted.json()).commission.referenceImages, [reference]);
+  assert.deepEqual((await findMine()).referenceImages, [reference]);
+
+  await CommissionModel.deleteOne({ _id: commission.id });
+});
+
 test("admins see every commission and missing clients are returned as null", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const admin = await UserModel.create({
     name: "Integration Admin",

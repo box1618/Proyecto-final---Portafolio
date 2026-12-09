@@ -47,6 +47,20 @@
         <form id="commission-form">
           <label for="commission-message">Cuéntale al artista sobre tu idea</label>
           <textarea id="commission-message" maxlength="1800" rows="5" placeholder="Describe tu proyecto, referencias y cualquier detalle importante." required></textarea>
+
+          <div class="reference-field">
+            <div class="reference-heading">
+              <label for="commission-references">Imágenes de referencia <span class="reference-optional">(opcional)</span></label>
+              <span class="reference-count" id="reference-count" aria-live="polite">0 / 10</span>
+            </div>
+            <label class="reference-drop" id="reference-drop" for="commission-references">
+              <span class="reference-drop-title" id="reference-drop-title">+ Añadir imágenes</span>
+              <small>Arrastra aquí o haz clic · JPG, PNG, WebP o GIF · máx. 5 MB cada una</small>
+            </label>
+            <input id="commission-references" class="reference-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+            <ul class="reference-previews" id="reference-previews" aria-label="Imágenes de referencia seleccionadas"></ul>
+            <p class="reference-hint">El artista podrá descargarlas cuando acepte tu solicitud.</p>
+          </div>
           <button id="submit-commission" class="request-button" type="submit">Solicitar comisión</button>
           <p id="request-status" class="request-status" role="status" hidden></p>
         </form>

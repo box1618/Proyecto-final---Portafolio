@@ -6,9 +6,105 @@ const requestStatus = document.querySelector("#request-status");
 const requestButton = document.querySelector("#submit-commission");
 const sessionNote = document.querySelector("#request-session-note");
 const requestDescription = document.querySelector("#commission-message");
+const referenceInput = document.querySelector("#commission-references");
+const referenceDrop = document.querySelector("#reference-drop");
+const referencePreviews = document.querySelector("#reference-previews");
 let currentService = null;
 let selectedPackage = null;
 let submitting = false;
+
+// ---------- Imágenes de referencia (máx. 10, 5 MB cada una) ----------
+const MAX_REFERENCES = 10;
+const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
+const REFERENCE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+let referenceFiles = [];
+
+function renderReferences() {
+  referencePreviews.replaceChildren();
+  referenceFiles.forEach((reference, index) => {
+    const item = document.createElement("li");
+    const image = document.createElement("img");
+    image.src = reference.url;
+    image.alt = reference.file.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "reference-remove";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Quitar ${reference.file.name}`);
+    remove.addEventListener("click", () => {
+      URL.revokeObjectURL(reference.url);
+      referenceFiles.splice(index, 1);
+      renderReferences();
+    });
+    item.append(image, remove);
+    referencePreviews.append(item);
+  });
+
+  const signedIn = Boolean(Artfolio.getToken());
+  const full = referenceFiles.length >= MAX_REFERENCES;
+  document.querySelector("#reference-count").textContent = `${referenceFiles.length} / ${MAX_REFERENCES}`;
+  document.querySelector("#reference-drop-title").textContent = !signedIn
+    ? "Inicia sesión para adjuntar imágenes"
+    : full
+      ? "Llegaste al máximo de 10 imágenes"
+      : "+ Añadir imágenes";
+  referenceInput.disabled = !signedIn || full;
+  referenceDrop.classList.toggle("disabled", referenceInput.disabled);
+}
+
+function addReferenceFiles(fileList) {
+  let problem = "";
+  for (const file of fileList) {
+    if (referenceFiles.length >= MAX_REFERENCES) {
+      problem = `Puedes adjuntar máximo ${MAX_REFERENCES} imágenes.`;
+      break;
+    }
+    if (!REFERENCE_TYPES.includes(file.type)) {
+      problem = `"${file.name}" no es una imagen JPG, PNG, WebP o GIF.`;
+      continue;
+    }
+    if (file.size > MAX_REFERENCE_BYTES) {
+      problem = `"${file.name}" pesa más de 5 MB.`;
+      continue;
+    }
+    referenceFiles.push({ file, url: URL.createObjectURL(file) });
+  }
+  renderReferences();
+  if (problem) Artfolio.showStatus(requestStatus, problem, "error");
+  else requestStatus.hidden = true;
+}
+
+function clearReferences() {
+  referenceFiles.forEach((reference) => URL.revokeObjectURL(reference.url));
+  referenceFiles = [];
+  renderReferences();
+}
+
+async function uploadReferences() {
+  if (!referenceFiles.length) return [];
+  const formData = new FormData();
+  referenceFiles.forEach((reference) => formData.append("images", reference.file));
+  const result = await Artfolio.request("/commissions/references", { method: "POST", body: formData });
+  if (!Array.isArray(result.images)) throw new Error("El servidor no devolvió las imágenes subidas.");
+  return result.images;
+}
+
+referenceInput.addEventListener("change", () => {
+  addReferenceFiles(referenceInput.files);
+  referenceInput.value = "";
+});
+
+["dragenter", "dragover"].forEach((type) => referenceDrop.addEventListener(type, (event) => {
+  event.preventDefault();
+  if (!referenceInput.disabled) referenceDrop.classList.add("dragging");
+}));
+["dragleave", "drop"].forEach((type) => referenceDrop.addEventListener(type, (event) => {
+  event.preventDefault();
+  referenceDrop.classList.remove("dragging");
+}));
+referenceDrop.addEventListener("drop", (event) => {
+  if (!referenceInput.disabled && event.dataTransfer) addReferenceFiles(event.dataTransfer.files);
+});
 
 function toneFor(text) {
   const value = String(text || "");
@@ -27,6 +123,7 @@ function updateRequestAccess() {
   sessionNote.textContent = signedIn
     ? ""
     : "Necesitas una cuenta para enviar tu solicitud. Te llevaremos al acceso y volveremos a esta ficha.";
+  renderReferences();
 }
 
 function draftKey(slug) {
@@ -203,22 +300,31 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
 
   submitting = true;
   requestButton.disabled = true;
-  Artfolio.showStatus(requestStatus, "Enviando solicitud...", "");
   try {
+    if (referenceFiles.length) {
+      Artfolio.showStatus(requestStatus, `Subiendo ${referenceFiles.length} imagen(es) de referencia...`, "");
+    }
+    const referenceImages = await uploadReferences();
+    Artfolio.showStatus(requestStatus, "Enviando solicitud...", "");
     const result = await Artfolio.request("/commissions", {
       method: "POST",
       body: {
         listingId: currentService.id,
         packageId: selectedPackage.id,
-        description: requestDescription.value.trim()
+        description: requestDescription.value.trim(),
+        referenceImages
       }
     });
+    const attached = referenceImages.length
+      ? ` Adjuntaste ${referenceImages.length} imagen(es) de referencia.`
+      : "";
     Artfolio.showStatus(
       requestStatus,
-      `Solicitud enviada. Presupuesto: ${Artfolio.formatPrice(result.commission.budget)}.`,
+      `Solicitud enviada. Presupuesto: ${Artfolio.formatPrice(result.commission.budget)}.${attached}`,
       "success"
     );
     form.reset();
+    clearReferences();
   } catch (error) {
     if (error && error.status === 401) {
       signInToContinue();

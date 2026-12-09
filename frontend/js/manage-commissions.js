@@ -66,6 +66,8 @@ function createStatusControls(commission) {
       );
       commission.status = result.commission.status;
       commission.completedAt = result.commission.completedAt;
+      commission.referenceImages = result.commission.referenceImages || [];
+      commission.referencesLocked = result.commission.referencesLocked;
       updateSummary();
       renderCommissions();
       Artfolio.showStatus(commissionsStatus, "Estado actualizado.", "success");
@@ -90,6 +92,87 @@ function createStatusControls(commission) {
   label.append(select);
   wrapper.append(label, button, message);
   return wrapper;
+}
+
+// Cloudinary entrega el archivo como descarga si se agrega fl_attachment a la URL.
+function downloadUrl(url) {
+  return url.replace("/image/upload/", "/image/upload/fl_attachment/");
+}
+
+function createReferences(commission) {
+  const count = commission.referenceImageCount || 0;
+  if (!count) return null;
+  const icon = (name) => (window.ArtfolioTheme ? window.ArtfolioTheme.icon(name) : "");
+  const section = document.createElement("section");
+  section.className = "commission-references";
+
+  if (commission.referencesLocked) {
+    const locked = document.createElement("p");
+    locked.className = "references-locked";
+    locked.innerHTML = icon("lock");
+    locked.append(document.createTextNode(
+      `${count} ${count === 1 ? "imagen" : "imágenes"} de referencia. Acepta la solicitud para verlas y descargarlas.`
+    ));
+    section.append(locked);
+    return section;
+  }
+
+  const heading = document.createElement("div");
+  heading.className = "references-heading";
+  const title = document.createElement("p");
+  title.className = "references-title";
+  title.innerHTML = icon("image");
+  title.append(document.createTextNode(`Referencias del cliente (${count})`));
+  heading.append(title);
+
+  if (count > 1) {
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "references-download-all";
+    all.innerHTML = icon("download");
+    all.append(document.createTextNode("Descargar todas"));
+    all.addEventListener("click", async () => {
+      for (const url of commission.referenceImages) {
+        const link = document.createElement("a");
+        link.href = downloadUrl(url);
+        link.download = "";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+    });
+    heading.append(all);
+  }
+
+  const grid = document.createElement("ul");
+  grid.className = "references-grid";
+  commission.referenceImages.forEach((url, index) => {
+    const item = document.createElement("li");
+    const preview = document.createElement("a");
+    preview.className = "reference-thumb";
+    preview.href = url;
+    preview.target = "_blank";
+    preview.rel = "noopener";
+    preview.setAttribute("aria-label", `Ver referencia ${index + 1}`);
+    const image = document.createElement("img");
+    image.src = url;
+    image.alt = "";
+    image.loading = "lazy";
+    preview.append(image);
+
+    const download = document.createElement("a");
+    download.className = "reference-download";
+    download.href = downloadUrl(url);
+    download.download = "";
+    download.title = "Descargar";
+    download.setAttribute("aria-label", `Descargar referencia ${index + 1}`);
+    download.innerHTML = icon("download");
+    item.append(preview, download);
+    grid.append(item);
+  });
+  section.append(heading, grid);
+  return section;
 }
 
 function createCommissionCard(commission) {
@@ -141,6 +224,8 @@ function createCommissionCard(commission) {
   brief.textContent = commission.description;
 
   main.append(topline, meta, price, brief);
+  const references = createReferences(commission);
+  if (references) main.append(references);
   card.append(main, createStatusControls(commission));
   return card;
 }

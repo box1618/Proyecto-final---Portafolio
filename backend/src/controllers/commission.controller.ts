@@ -6,6 +6,7 @@ import { ServiceListingModel } from '../models/ServiceListing';
 import { UserModel } from '../models/User';
 import { toCommissionDto } from '../utils/serializers';
 import { findStudioArtist } from '../utils/studioArtist';
+import { parseReferenceImages, withReferenceAccess } from '../utils/referenceImages';
 
 export const createCommission = async (req: Request, res: Response) => {
   const body: unknown = req.body;
@@ -26,6 +27,11 @@ export const createCommission = async (req: Request, res: Response) => {
   if (typeof listingId !== 'string' || !Types.ObjectId.isValid(listingId) ||
       typeof packageId !== 'string' || !Types.ObjectId.isValid(packageId)) {
     return res.status(400).json({ error: 'Selecciona un servicio y paquete validos' });
+  }
+
+  const references = parseReferenceImages(data.referenceImages);
+  if ('error' in references) {
+    return res.status(400).json({ error: references.error });
   }
 
   const clientId = res.locals.userId;
@@ -70,6 +76,7 @@ export const createCommission = async (req: Request, res: Response) => {
     packageTier: packageIndex,
     title: listing.title,
     description,
+    referenceImages: references.value,
     budget: selectedPackage.price,
     status: 'pending'
   });
@@ -81,7 +88,8 @@ export const createCommission = async (req: Request, res: Response) => {
       title: commission.title,
       budget: commission.budget,
       status: commission.status,
-      requestedAt: commission.requestedAt
+      requestedAt: commission.requestedAt,
+      referenceImageCount: references.value.length
     }
   });
 };
@@ -99,7 +107,7 @@ export const getCommissions = async (_req: Request, res: Response) => {
     .sort({ requestedAt: -1 })
     .select('-__v')
     .lean();
-  const result = commissions.map(toCommissionDto);
+  const result = commissions.map((commission) => withReferenceAccess(toCommissionDto(commission), role));
   if (role === 'client') {
     return res.status(200).json({ commissions: result });
   }
@@ -163,6 +171,6 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
 
   return res.status(200).json({
     message: 'Estado de la comisión actualizado.',
-    commission: toCommissionDto(commission.toObject())
+    commission: withReferenceAccess(toCommissionDto(commission.toObject()), role)
   });
 };

@@ -658,3 +658,51 @@ test("service image controller handles configuration, empty files and Cloudinary
     cloudinary.uploader.upload_stream = originalUploadStream;
   }
 });
+
+test("reference images must come from the references folder of our Cloudinary account", async () => {
+  const { parseReferenceImages, MAX_REFERENCE_IMAGES } = require("../dist/utils/referenceImages");
+  const valid = "https://res.cloudinary.com/unit-cloud/image/upload/v1/artfolio/references/a.png";
+  await withEnv({
+    CLOUDINARY_CLOUD_NAME: "unit-cloud",
+    CLOUDINARY_API_KEY: "key",
+    CLOUDINARY_API_SECRET: "secret"
+  }, () => {
+    assert.deepEqual(parseReferenceImages(undefined), { value: [] });
+    assert.deepEqual(parseReferenceImages([valid, valid]), { value: [valid] });
+    assert.ok("error" in parseReferenceImages("not-an-array"));
+    assert.ok("error" in parseReferenceImages(["https://evil.example/a.png"]));
+    assert.ok("error" in parseReferenceImages(["https://res.cloudinary.com/other/image/upload/artfolio/references/a.png"]));
+    assert.ok("error" in parseReferenceImages(["https://res.cloudinary.com/unit-cloud/image/upload/artfolio/services/a.png"]));
+    assert.match(parseReferenceImages(Array(MAX_REFERENCE_IMAGES + 1).fill(valid)).error, /máximo 10/);
+  });
+  await withEnv({ CLOUDINARY_CLOUD_NAME: undefined }, () => {
+    assert.ok("error" in parseReferenceImages([valid]));
+  });
+
+  const response = createResponse();
+  response.locals = { userId: objectId() };
+  await commissionController.createCommission({
+    body: { listingId: objectId(), packageId: objectId(), description: "Valid", referenceImages: ["https://evil.example/a.png"] }
+  }, response);
+  assert.equal(response.statusCode, 400);
+});
+
+test("artists only receive reference image links once the commission is accepted", () => {
+  const { withReferenceAccess } = require("../dist/utils/referenceImages");
+  const images = ["https://res.cloudinary.com/c/image/upload/artfolio/references/a.png"];
+
+  const pending = withReferenceAccess({ status: "pending", referenceImages: images }, "artist");
+  assert.deepEqual(pending.referenceImages, []);
+  assert.equal(pending.referenceImageCount, 1);
+  assert.equal(pending.referencesLocked, true);
+
+  for (const status of ["accepted", "in_progress", "completed"]) {
+    const unlocked = withReferenceAccess({ status, referenceImages: images }, "artist");
+    assert.deepEqual(unlocked.referenceImages, images);
+    assert.equal(unlocked.referencesLocked, false);
+  }
+
+  assert.deepEqual(withReferenceAccess({ status: "rejected", referenceImages: images }, "admin").referenceImages, []);
+  assert.deepEqual(withReferenceAccess({ status: "pending", referenceImages: images }, "client").referenceImages, images);
+  assert.equal(withReferenceAccess({ status: "pending" }, "artist").referenceImageCount, 0);
+});

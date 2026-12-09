@@ -90,6 +90,11 @@ function renderOrders() {
     } else {
       meta.append(service);
     }
+    if (commission.referenceImageCount) {
+      const references = document.createElement("span");
+      references.textContent = `${commission.referenceImageCount} ${commission.referenceImageCount === 1 ? "imagen" : "imágenes"} de referencia`;
+      meta.append(references);
+    }
     const date = document.createElement("span");
     date.className = "order-date";
     date.textContent = commission.status === "completed" && commission.completedAt

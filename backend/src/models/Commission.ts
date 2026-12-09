@@ -9,6 +9,8 @@ export interface ICommission extends Document {
   serviceDescription?: string;
   serviceRules?: string[];
   serviceImages?: string[];
+  /** Imágenes de referencia que adjunta el cliente (máx. 10). */
+  referenceImages: string[];
   packageName?: string;
   packageDescription?: string;
   packageIncluded?: string;
@@ -31,6 +33,14 @@ const commissionSchema = new Schema<ICommission>({
   serviceDescription: { type: String, trim: true, maxlength: 2000 },
   serviceRules: { type: [String], default: [] },
   serviceImages: { type: [String], default: [] },
+  referenceImages: {
+    type: [{ type: String, trim: true, maxlength: 500 }],
+    default: [],
+    validate: {
+      validator: (images: string[]) => images.length <= 10,
+      message: 'Una solicitud puede tener máximo 10 imágenes de referencia.'
+    }
+  },
   packageName: { type: String, trim: true, maxlength: 50 },
   packageDescription: { type: String, trim: true, maxlength: 500 },
   packageIncluded: { type: String, trim: true, maxlength: 500 },
