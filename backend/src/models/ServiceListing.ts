@@ -1,4 +1,4 @@
-import { Schema, model, type Document } from 'mongoose';
+import { Schema, model, type Document, type Types } from 'mongoose';
 
 export interface IServicePackage {
   id: string;
@@ -10,6 +10,8 @@ export interface IServicePackage {
 }
 
 export interface IServiceListing extends Document {
+  /** Artista dueño del servicio. Los servicios antiguos sin dueño pertenecen al artista principal. */
+  artistId?: Types.ObjectId;
   slug: string;
   category: string;
   title: string;
@@ -32,6 +34,7 @@ const servicePackageSchema = new Schema<IServicePackage>({
 });
 
 const serviceListingSchema = new Schema<IServiceListing>({
+  artistId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
   slug: {
     type: String,
     required: true,

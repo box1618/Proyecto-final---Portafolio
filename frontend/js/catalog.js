@@ -104,9 +104,23 @@ function renderCatalog(services) {
   if (services.length === 0) catalogStatus.textContent = "Todavía no hay comisiones disponibles.";
 }
 
+// index.html?id=<artista> muestra ese artista; sin id, el artista principal.
+async function catalogArtistId() {
+  const requested = new URLSearchParams(window.location.search).get("id");
+  if (requested) return requested;
+  try {
+    return (await Artfolio.request("/users/artist")).user.id;
+  } catch {
+    return null;
+  }
+}
+
 async function loadCatalog() {
   try {
-    const result = await Artfolio.request("/services");
+    const artistId = await catalogArtistId();
+    const result = await Artfolio.request(
+      artistId ? `/services?artist=${encodeURIComponent(artistId)}` : "/services"
+    );
     if (!Array.isArray(result.services)) throw new Error("La respuesta del catálogo no es válida.");
     renderCatalog(result.services);
   } catch (error) {

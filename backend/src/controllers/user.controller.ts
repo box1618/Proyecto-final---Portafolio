@@ -80,6 +80,12 @@ export const getStudioArtistProfile = async (_req: Request, res: Response) => {
   return res.status(200).json({ user: publicProfile(profileUser(user)) });
 };
 
+/** Lista pública de artistas (y administradores) para la página de inicio. */
+export const listArtists = async (_req: Request, res: Response) => {
+  const users = await UserModel.find({ role: { $in: ['artist', 'admin'] } }).sort({ role: -1, createdAt: 1, _id: 1 });
+  return res.status(200).json({ artists: users.map((user) => publicProfile(profileUser(user))) });
+};
+
 export const getPublicProfile = async (req: Request, res: Response) => {
   try {
     const user = await UserModel.findById(req.params.id);

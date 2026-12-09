@@ -1,10 +1,16 @@
+// Barra de sesión de la esquina superior.
+// Sin sesión: botón de tema + "Iniciar sesión" / "Crear cuenta".
+// Con sesión: un círculo con la foto (o iniciales) que abre un menú de cuenta.
 (() => {
   const navs = document.querySelectorAll("[data-session-nav]");
   if (!navs.length) return;
 
   const base = document.body.dataset.base || "";
-  const loginHref = `${base}pages/login.html`;
-  const registerHref = `${base}pages/register.html`;
+  const page = (file) => `${base}pages/${file}`;
+  const loginHref = page("login.html");
+  const registerHref = page("register.html");
+  const icon = (name) => (window.ArtfolioTheme ? window.ArtfolioTheme.icon(name) : "");
+  let menuCount = 0;
 
   function link(className, href, text) {
     const anchor = document.createElement("a");
@@ -16,6 +22,144 @@
 
   function themeToggle() {
     return window.ArtfolioTheme ? [window.ArtfolioTheme.createToggle()] : [];
+  }
+
+  function avatar(user, className) {
+    const circle = document.createElement("span");
+    circle.className = className;
+    circle.setAttribute("aria-hidden", "true");
+    if (user.avatarUrl) {
+      const image = document.createElement("img");
+      image.src = user.avatarUrl;
+      image.alt = "";
+      circle.append(image);
+    } else {
+      circle.textContent = Artfolio.getInitials(user.name) || "?";
+    }
+    return circle;
+  }
+
+  function menuItem(iconName, text, href) {
+    const item = document.createElement(href ? "a" : "button");
+    item.className = "account-item";
+    if (href) item.href = href;
+    else item.type = "button";
+    item.innerHTML = icon(iconName);
+    item.append(document.createTextNode(text));
+    return item;
+  }
+
+  function menuLinks(user) {
+    if (Artfolio.isArtist(user)) {
+      return [
+        menuItem("palette", "Mi página", `${base}index.html?id=${encodeURIComponent(user.id)}`),
+        menuItem("inbox", "Solicitudes recibidas", page("manage-commissions.html")),
+        menuItem("layers", "Mis servicios", page("manage-services.html")),
+        menuItem("userPen", "Editar perfil", page("edit-profile.html")),
+        menuItem("compass", "Explorar artistas", page("home.html"))
+      ];
+    }
+    return [
+      menuItem("compass", "Explorar artistas", page("home.html")),
+      menuItem("list", "Mis solicitudes", page("client-dashboard.html")),
+      menuItem("userPen", "Editar perfil", page("client-dashboard.html#editar-perfil"))
+    ];
+  }
+
+  function themeItem() {
+    const item = menuItem("moon", "Modo oscuro");
+    item.setAttribute("role", "switch");
+    const state = document.createElement("span");
+    state.className = "account-switch";
+    state.setAttribute("aria-hidden", "true");
+    item.append(state);
+    const sync = () => {
+      item.setAttribute("aria-checked", String(window.ArtfolioTheme?.current() === "dark"));
+    };
+    sync();
+    item.addEventListener("click", () => window.ArtfolioTheme?.toggle());
+    window.addEventListener("artfolio:theme", sync);
+    return item;
+  }
+
+  function separator() {
+    const line = document.createElement("div");
+    line.className = "account-separator";
+    line.setAttribute("role", "separator");
+    return line;
+  }
+
+  function accountMenu(user) {
+    menuCount += 1;
+    const menuId = `account-menu-${menuCount}`;
+    const wrapper = document.createElement("div");
+    wrapper.className = "account-menu";
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "account-trigger";
+    trigger.setAttribute("aria-label", "Menú de cuenta");
+    trigger.setAttribute("aria-haspopup", "true");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.setAttribute("aria-controls", menuId);
+    trigger.title = user.name || "Mi cuenta";
+    trigger.append(avatar(user, "account-avatar"));
+
+    const dropdown = document.createElement("div");
+    dropdown.className = "account-dropdown";
+    dropdown.id = menuId;
+    dropdown.hidden = true;
+
+    const header = document.createElement("div");
+    header.className = "account-header";
+    const identity = document.createElement("div");
+    identity.className = "account-identity";
+    const name = document.createElement("strong");
+    name.className = "account-name";
+    name.textContent = user.name || "Mi cuenta";
+    const detail = document.createElement("span");
+    detail.className = "account-detail";
+    detail.textContent = user.email || (user.handle ? `@${user.handle}` : "");
+    const role = document.createElement("span");
+    role.className = "account-role";
+    role.textContent = user.role === "admin" ? "Administrador" : Artfolio.isArtist(user) ? "Artista" : "Cliente";
+    identity.append(name, detail, role);
+    header.append(avatar(user, "account-avatar account-avatar-lg"), identity);
+
+    const logout = menuItem("logout", "Cerrar sesión");
+    logout.classList.add("account-logout");
+    logout.addEventListener("click", () => {
+      Artfolio.clearToken();
+      window.location.assign(loginHref);
+    });
+
+    dropdown.append(header, ...menuLinks(user), separator(), themeItem(), separator(), logout);
+    wrapper.append(trigger, dropdown);
+
+    function setOpen(open) {
+      dropdown.hidden = !open;
+      trigger.setAttribute("aria-expanded", String(open));
+    }
+
+    trigger.addEventListener("click", () => {
+      const open = dropdown.hidden;
+      setOpen(open);
+      if (open) dropdown.querySelector(".account-item")?.focus();
+    });
+    document.addEventListener("click", (event) => {
+      if (!wrapper.contains(event.target)) setOpen(false);
+    });
+    wrapper.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !dropdown.hidden) {
+        setOpen(false);
+        trigger.focus();
+      }
+    });
+    wrapper.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) setOpen(false);
+    });
+
+    return wrapper;
   }
 
   function render(user) {
@@ -31,26 +175,7 @@
         return;
       }
 
-      const greeting = document.createElement("span");
-      greeting.className = "session-user";
-      greeting.textContent = user.name ? `Hola, ${user.name.split(/\s+/)[0]}` : "Sesión activa";
-
-      const dashboard = link(
-        "session-dashboard",
-        `${base}pages/${Artfolio.dashboardPath(user)}`,
-        Artfolio.isArtist(user) ? "Panel de artista" : "Mi panel"
-      );
-
-      const logout = document.createElement("button");
-      logout.type = "button";
-      logout.className = "session-logout";
-      logout.textContent = "Cerrar sesión";
-      logout.addEventListener("click", () => {
-        Artfolio.clearToken();
-        window.location.assign(loginHref);
-      });
-
-      nav.append(...themeToggle(), greeting, dashboard, logout);
+      nav.append(accountMenu(user));
     });
   }
 

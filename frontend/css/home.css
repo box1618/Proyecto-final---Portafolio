@@ -1,0 +1,333 @@
+/* Página de inicio: artistas disponibles y comisiones abiertas. */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.home {
+  width: min(var(--max), calc(100% - 10vw));
+  margin: 0 auto;
+  padding: 56px 0 90px;
+}
+
+/* ---------- Encabezado ---------- */
+
+.home-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  padding-bottom: 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.home-hero h1 {
+  max-width: 15ch;
+  margin-bottom: 12px;
+  font-size: clamp(38px, 5.4vw, 66px);
+}
+
+.home-hero h1 em { color: var(--accent); }
+
+.home-hello {
+  margin-bottom: 6px;
+  color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.2vw, 26px);
+}
+
+.home-hero .muted { max-width: 52ch; }
+
+.home-search {
+  flex: 0 1 360px;
+}
+
+.home-search input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper-soft);
+  color: var(--ink);
+}
+
+.home-search input::placeholder { color: var(--muted); }
+
+.home-search input:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* ---------- Secciones ---------- */
+
+.home-section { padding-top: 52px; }
+
+.home-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.home-section-heading h2 { font-size: clamp(28px, 3.4vw, 40px); }
+
+.home-count {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.home-status,
+.home-empty {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.home-status.error { color: var(--danger); }
+
+/* La tarjeta entera es clicable a través de su enlace principal. */
+.stretched-link::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+}
+
+/* ---------- Tarjetas de artista ---------- */
+
+.artist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 22px;
+}
+
+.artist-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper-soft);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+
+.artist-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow);
+  transform: translateY(-3px);
+}
+
+.artist-banner.commission-art {
+  min-height: 0;
+  height: 96px;
+  border-radius: 0;
+}
+
+.artist-body {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 0 20px 20px;
+}
+
+.artist-avatar {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  pointer-events: none;
+  width: 68px;
+  height: 68px;
+  overflow: hidden;
+  place-items: center;
+  margin: -34px 0 10px;
+  border: 3px solid var(--paper-soft);
+  border-radius: 50%;
+  background: linear-gradient(155deg, var(--olive), #2b3026);
+  color: var(--on-dark);
+  font-weight: 700;
+}
+
+.artist-avatar img,
+.work-artist-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.artist-name {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+
+.artist-name:hover { color: var(--accent); }
+
+.artist-handle,
+.artist-title {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.artist-title { margin-top: 4px; color: var(--ink-soft); }
+
+.artist-stats {
+  margin-top: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ---------- Filtros por categoría ---------- */
+
+.category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+
+.category-chip {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+
+.category-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+.category-chip[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------- Tarjetas de comisión ---------- */
+
+.work-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 28px 22px;
+}
+
+.work-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.work-media.commission-art {
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+
+.work-card:hover .work-media {
+  box-shadow: var(--shadow);
+  transform: translateY(-3px);
+}
+
+.work-badge {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #c8ec5a;
+  color: var(--ink-fixed);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.work-body {
+  display: grid;
+  gap: 10px;
+  padding: 14px 4px 0;
+}
+
+.work-title {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-card:hover .work-title { color: var(--accent); }
+
+.work-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Por encima del enlace de la tarjeta para que lleve a la página del artista. */
+.work-artist {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.work-artist span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-artist:hover { color: var(--accent); text-decoration: underline; }
+
+.work-artist-avatar {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(155deg, var(--olive), #2b3026);
+  color: var(--on-dark);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.work-price {
+  flex-shrink: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.work-price small { color: var(--muted); font-size: 11px; }
+
+@media (max-width: 720px) {
+  .home { width: calc(100% - 36px); padding-top: 36px; }
+  .home-hero { flex-direction: column; align-items: stretch; }
+  .home-search { flex-basis: auto; }
+}

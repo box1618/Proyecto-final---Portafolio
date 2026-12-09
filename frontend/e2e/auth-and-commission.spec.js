@@ -2,7 +2,6 @@ const { expect, test } = require("@playwright/test");
 
 test("edit controls are hidden for visitors", async ({ page }) => {
   await page.goto("/index.html");
-  await expect(page.locator("#edit-profile-button")).toBeHidden();
   await expect(page.locator("#manage-services-button")).toBeHidden();
   await expect(page.locator("#manage-requests-button")).toBeHidden();
 });
@@ -33,7 +32,36 @@ test("admin signs in to the artist panel instead of the client dashboard", async
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
 
   await expect(page).toHaveURL(/manage-commissions\.html$/);
-  await expect(page.locator(".session-nav")).toContainText("Panel de artista");
+  await expect(page.locator(".session-nav")).toContainText("Solicitudes recibidas");
+});
+
+test("a signed-in client lands on the artists home and opens an artist page", async ({ page }) => {
+  await page.route("**/api/users/login", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      user: { id: "client-test", name: "Client Test", email: "client@example.test", role: "client" },
+      token: "client-test-token"
+    })
+  }));
+  await page.route("**/api/users/me", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ user: { id: "client-test", name: "Client Test", email: "client@example.test", role: "client" } })
+  }));
+
+  await page.goto("/pages/login.html");
+  await page.locator("#email").fill("client@example.test");
+  await page.locator("#password").fill("Example-pass1");
+  await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
+
+  await expect(page).toHaveURL(/home.html$/);
+  await expect(page.locator("#artist-grid")).toContainText("E2E Artist");
+  await expect(page.locator("#work-grid")).toContainText("E2E Starter Service");
+
+  await page.locator(".work-artist").first().click();
+  await expect(page).toHaveURL(/index.html?id=/);
+  await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
 });
 
 test("login reveals the password and explains account recovery", async ({ page }) => {
@@ -56,22 +84,23 @@ test("a remembered session survives reload and logout updates the other tabs", a
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
   await expect(page).toHaveURL(/manage-commissions\.html$/);
   await page.reload();
-  await expect(page.locator(".session-nav")).toContainText("Panel de artista");
+  await expect(page.locator(".session-nav")).toContainText("Solicitudes recibidas");
 
   const storefront = await context.newPage();
   await storefront.goto("/index.html");
-  await expect(storefront.locator(".session-nav")).toContainText("Panel de artista");
-  await expect(storefront.locator("#edit-profile-button")).toBeVisible();
+  await expect(storefront.locator(".session-nav")).toContainText("Solicitudes recibidas");
+  await expect(storefront.locator("#manage-services-button")).toBeVisible();
 
   const panel = await context.newPage();
   await panel.goto("/pages/manage-commissions.html");
-  await expect(panel.locator(".session-nav")).toContainText("Panel de artista");
+  await expect(panel.locator(".session-nav")).toContainText("Solicitudes recibidas");
 
+  await page.getByRole("button", { name: "Menú de cuenta" }).click();
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL(/login\.html$/);
   await expect(panel).toHaveURL(/login\.html\?returnTo=manage-commissions\.html$/);
   await expect(storefront.locator(".session-nav")).toContainText("Iniciar sesión");
-  await expect(storefront.locator("#edit-profile-button")).toBeHidden();
+  await expect(storefront.locator("#manage-services-button")).toBeHidden();
 });
 
 test("artist can create a service that is published in the public catalog", async ({ page }) => {
@@ -141,7 +170,8 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
   await page.getByRole("button", { name: "Solicitar comisión", exact: true }).click();
   await expect(page.locator("#request-status")).toContainText("$65.00 USD");
 
-  await page.getByRole("link", { name: "Mi panel" }).click();
+  await page.getByRole("button", { name: "Menú de cuenta" }).click();
+  await page.getByRole("link", { name: "Mis solicitudes" }).click();
   await expect(page).toHaveURL(/client-dashboard\.html$/);
   await expect(page.locator("#client-name")).toHaveText("E2E Client");
   await expect(page.locator("#client-profile")).toBeHidden();
@@ -167,7 +197,6 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
     "src",
     "https://res.cloudinary.com/example/image/upload/artfolio/avatars/e2e-artist.png"
   );
-  await expect(page.locator("#edit-profile-button")).toBeHidden();
   await expect(page.locator("#manage-services-button")).toBeHidden();
 });
 

@@ -1,7 +1,7 @@
 const authForm = document.querySelector("[data-auth-form]");
 const authStatus = document.querySelector("#auth-status");
 const authParams = new URLSearchParams(window.location.search);
-const RETURN_PATH = /^(?:client-dashboard\.html|edit-profile\.html|service\.html|manage-commissions\.html|manage-services\.html)(?:\?.*)?$/;
+const RETURN_PATH = /^(?:home\.html|client-dashboard\.html|edit-profile\.html|service\.html|manage-commissions\.html|manage-services\.html)(?:\?.*)?$/;
 const returnPath = validReturnPath();
 const authSwitch = document.querySelector("[data-auth-switch]");
 
@@ -19,7 +19,7 @@ function validReturnPath() {
 function destinationFor(user) {
   const returnTo = returnPath;
   if (returnTo) {
-    if (user.role === "client" && /^(?:client-dashboard\.html|service\.html)/.test(returnTo)) {
+    if (user.role === "client" && /^(?:home\.html|client-dashboard\.html|service\.html)/.test(returnTo)) {
       return returnTo;
     }
     if (Artfolio.isArtist(user) && /^(?:manage-|edit-profile\.html|service\.html)/.test(returnTo)) {

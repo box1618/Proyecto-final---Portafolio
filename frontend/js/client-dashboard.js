@@ -158,6 +158,7 @@ async function loadClientDashboard() {
       commissions.filter((commission) => commission.status === "completed").length
     );
     renderOrders();
+    openEditorFromHash();
   } catch (error) {
     if (error && error.status === 401) {
       Artfolio.goToLogin("client-dashboard.html");
@@ -253,6 +254,14 @@ avatarFileInput.addEventListener("change", async () => {
   }
 });
 
+// "Editar perfil" del menú de cuenta llega como client-dashboard.html#editar-perfil.
+function openEditorFromHash() {
+  if (window.location.hash !== "#editar-perfil" || !clientProfile) return;
+  toggleClientProfile(true);
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+}
+
+window.addEventListener("hashchange", openEditorFromHash);
 editClientProfileButton.addEventListener("click", () => toggleClientProfile());
 
 filterButtons.forEach((button) => {

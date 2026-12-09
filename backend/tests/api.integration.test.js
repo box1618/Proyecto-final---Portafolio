@@ -569,6 +569,43 @@ test("studio artist endpoint finds the artist by role and reports when none exis
   });
 });
 
+test("artists are listed and each artist sees and edits only their own services", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const listResponse = await fetch(`${baseUrl}/api/users/artists`);
+  assert.equal(listResponse.status, 200);
+  const { artists } = await listResponse.json();
+  assert.ok(artists.some((item) => item.id === artist.id));
+  assert.ok(artists.every((item) => !("email" in item)));
+
+  const ownResponse = await fetch(`${baseUrl}/api/services?artist=${artist.id}`);
+  assert.equal(ownResponse.status, 200);
+  const own = (await ownResponse.json()).services;
+  assert.ok(own.some((service) => service.id === serviceListing.id));
+  assert.ok(own.every((service) => service.artistId === artist.id));
+
+  const invalid = await fetch(`${baseUrl}/api/services?artist=not-an-id`);
+  assert.equal(invalid.status, 400);
+
+  const other = await UserModel.create({
+    name: "Other Artist",
+    email: "other-artist@example.test",
+    passwordHash: "unused-test-password",
+    role: "artist"
+  });
+  try {
+    const otherServices = await fetch(`${baseUrl}/api/services?artist=${other.id}`);
+    assert.deepEqual((await otherServices.json()).services, []);
+
+    const otherToken = createAuthToken(other.id);
+    const manage = await fetch(`${baseUrl}/api/services/manage`, { headers: authHeaders(otherToken) });
+    assert.deepEqual((await manage.json()).services, []);
+
+    const foreignUpdate = await putJson(`/api/services/${serviceListing.id}`, validListingBody("foreign"), otherToken);
+    assert.equal(foreignUpdate.status, 404);
+  } finally {
+    await UserModel.deleteOne({ _id: other._id });
+  }
+});
+
 test("public and manageable service listings are available", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const publicResponse = await fetch(`${baseUrl}/api/services`);
   assert.equal(publicResponse.status, 200);

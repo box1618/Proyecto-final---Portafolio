@@ -65,7 +65,7 @@ window.Artfolio = (() => {
   }
 
   function dashboardPath(user) {
-    return isArtist(user) ? "manage-commissions.html" : "client-dashboard.html";
+    return isArtist(user) ? "manage-commissions.html" : "home.html";
   }
 
   function goToLogin(returnTo) {

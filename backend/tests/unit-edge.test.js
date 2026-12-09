@@ -432,50 +432,52 @@ test("studio artist profile is resolved from the account role", async () => {
   }
 });
 
-test("commission creation reports a missing artist, listing and package", async () => {
-  const restoreFindArtist = stubStatic(UserModel, "findOne", () => ({ sort: async () => null }));
-  try {
+test("commission creation reports a missing listing, package and artist", async () => {
+  const body = { listingId: objectId(), packageId: objectId(), description: "Valid" };
+  const createWith = async () => {
     const response = createResponse();
     response.locals = { userId: objectId() };
-    await commissionController.createCommission({
-      body: { listingId: objectId(), packageId: objectId(), description: "Valid" }
-    }, response);
-    assert.equal(response.statusCode, 503);
+    await commissionController.createCommission({ body }, response);
+    return response;
+  };
+
+  let restoreListing = stubStatic(ServiceListingModel, "findOne", async () => null);
+  try {
+    assert.equal((await createWith()).statusCode, 404);
   } finally {
-    restoreFindArtist();
+    restoreListing();
   }
 
-  const restoreArtist = stubStatic(UserModel, "findOne", () => ({
-    sort: async () => ({ _id: new mongoose.Types.ObjectId(), role: "artist" })
-  }));
+  restoreListing = stubStatic(ServiceListingModel, "findOne", async () => ({ packages: [] }));
   try {
-    {
-      const restoreMissing = stubStatic(ServiceListingModel, "findOne", async () => null);
-      try {
-        const response = createResponse();
-        response.locals = { userId: objectId() };
-        await commissionController.createCommission({
-          body: { listingId: objectId(), packageId: objectId(), description: "Valid" }
-        }, response);
-        assert.equal(response.statusCode, 404);
-      } finally {
-        restoreMissing();
-      }
-
-      const restorePackage = stubStatic(ServiceListingModel, "findOne", async () => ({ packages: [] }));
-      try {
-        const response = createResponse();
-        response.locals = { userId: objectId() };
-        await commissionController.createCommission({
-          body: { listingId: objectId(), packageId: objectId(), description: "Valid" }
-        }, response);
-        assert.equal(response.statusCode, 400);
-      } finally {
-        restorePackage();
-      }
-    }
+    assert.equal((await createWith()).statusCode, 400);
   } finally {
-    restoreArtist();
+    restoreListing();
+  }
+
+  // Un servicio sin dueño se asigna al artista principal; si no existe, 503.
+  restoreListing = stubStatic(ServiceListingModel, "findOne", async () => ({
+    packages: [{ id: body.packageId }]
+  }));
+  const restoreStudio = stubStatic(UserModel, "findOne", () => ({ sort: async () => null }));
+  try {
+    assert.equal((await createWith()).statusCode, 503);
+  } finally {
+    restoreStudio();
+    restoreListing();
+  }
+
+  // Un servicio con dueño se asigna a ese artista; si ya no es artista, 503.
+  restoreListing = stubStatic(ServiceListingModel, "findOne", async () => ({
+    artistId: new mongoose.Types.ObjectId(),
+    packages: [{ id: body.packageId }]
+  }));
+  const restoreOwner = stubStatic(UserModel, "findOne", () => ({ select: async () => null }));
+  try {
+    assert.equal((await createWith()).statusCode, 503);
+  } finally {
+    restoreOwner();
+    restoreListing();
   }
 });
 
@@ -521,30 +523,33 @@ test("service controller validates input and duplicate identifiers", async () =>
   });
   try {
     response = createResponse();
+    response.locals = { userId: objectId(), userRole: "artist" };
     await serviceController.createService({ body: validListing() }, response);
     assert.equal(response.statusCode, 409);
   } finally {
     restoreCreate();
   }
 
-  const restoreUpdate = stubStatic(ServiceListingModel, "findByIdAndUpdate", () => ({
+  const restoreUpdate = stubStatic(ServiceListingModel, "findOneAndUpdate", () => ({
     select: async () => {
       throw { code: 11000 };
     }
   }));
   try {
     response = createResponse();
+    response.locals = { userId: objectId(), userRole: "admin" };
     await serviceController.updateService({ body: { ...validListing(), slug: undefined }, params: { id: objectId() } }, response);
     assert.equal(response.statusCode, 409);
   } finally {
     restoreUpdate();
   }
 
-  const restoreMissing = stubStatic(ServiceListingModel, "findByIdAndUpdate", () => ({
+  const restoreMissing = stubStatic(ServiceListingModel, "findOneAndUpdate", () => ({
     select: async () => null
   }));
   try {
     response = createResponse();
+    response.locals = { userId: objectId(), userRole: "admin" };
     await serviceController.updateService({ body: { ...validListing(), slug: undefined }, params: { id: objectId() } }, response);
     assert.equal(response.statusCode, 404);
   } finally {

@@ -32,13 +32,6 @@ export const createCommission = async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'La sesión no es válida; inicia sesión nuevamente.' });
   }
 
-  const artist = await findStudioArtist();
-  if (!artist) {
-    return res.status(503).json({
-      error: 'Todavía no existe una cuenta de artista o administrador que reciba la comisión.'
-    });
-  }
-
   const listing = await ServiceListingModel.findOne({ _id: listingId, active: true });
   if (!listing) {
     return res.status(404).json({ error: 'El servicio ya no está disponible.' });
@@ -47,6 +40,16 @@ export const createCommission = async (req: Request, res: Response) => {
   const packageIndex = listing.packages.findIndex((item) => item.id === packageId);
   if (packageIndex < 0) {
     return res.status(400).json({ error: 'El paquete seleccionado ya no está disponible.' });
+  }
+
+  // La comisión va al dueño del servicio; los servicios sin dueño son del artista principal.
+  const artist = listing.artistId
+    ? await UserModel.findOne({ _id: listing.artistId, role: { $in: ['artist', 'admin'] } }).select('_id role')
+    : await findStudioArtist();
+  if (!artist) {
+    return res.status(503).json({
+      error: 'Todavía no existe una cuenta de artista o administrador que reciba la comisión.'
+    });
   }
 
   const selectedPackage = listing.packages[packageIndex];

@@ -328,8 +328,9 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `POST` | `/api/users/register` | Registra un cliente. Limitado a 10 intentos por 15 minutos. |
 | `POST` | `/api/users/login` | Inicia sesión y devuelve un JWT. Limitado a 10 intentos por 15 minutos. |
 | `GET` | `/api/users/artist` | Perfil público del artista (la cuenta con rol `artist`, o `admin` si no hay artista). |
+| `GET` | `/api/users/artists` | Lista pública de artistas para la página de inicio. |
 | `GET` | `/api/users/:id` | Perfil público de un usuario. |
-| `GET` | `/api/services` | Servicios activos del catálogo. |
+| `GET` | `/api/services` | Servicios activos del catálogo. Con `?artist=<id>` devuelve solo los de ese artista (los servicios antiguos sin dueño cuentan como del artista principal). |
 | `GET` | `/api/services/:slug` | Detalle de un servicio. |
 
 ### Autenticados
@@ -344,7 +345,7 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. |
 | `PATCH` | `/api/commissions/:id/status` | artist, admin | El artista actualiza las asignadas; el administrador puede actualizar cualquiera. |
 | `GET` | `/api/services/manage` | artist, admin | Servicios editables, incluidos los inactivos. |
-| `POST` | `/api/services` | artist, admin | Crea un servicio con paquetes. |
+| `POST` | `/api/services` | artist, admin | Crea un servicio con paquetes; queda a nombre de quien lo crea. Cada artista solo ve y edita los suyos; el admin, todos. |
 | `PUT` | `/api/services/:id` | artist, admin | Actualiza un servicio. |
 | `POST` | `/api/services/images` | artist, admin | Sube imágenes del servicio. |
 
