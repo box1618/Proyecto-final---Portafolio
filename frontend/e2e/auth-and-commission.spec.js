@@ -41,32 +41,49 @@ test("admin signs in to the artist panel instead of the client dashboard", async
 });
 
 test("a signed-in client lands on the artists home and opens an artist page", async ({ page }) => {
-  await page.route("**/api/users/login", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({
-      user: { id: "client-test", name: "Client Test", email: "client@example.test", role: "client" },
-      token: "client-test-token"
-    })
-  }));
-  await page.route("**/api/users/me", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ user: { id: "client-test", name: "Client Test", email: "client@example.test", role: "client" } })
-  }));
-
   await page.goto("/pages/login.html");
-  await page.locator("#email").fill("client@example.test");
-  await page.locator("#password").fill("Example-pass1");
+  await page.locator("#email").fill("e2e-client@example.test");
+  await page.locator("#password").fill("e2e-client-password");
   await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
 
   await expect(page).toHaveURL(/home.html$/);
   await expect(page.locator("#artist-grid")).toContainText("E2E Artist");
   await expect(page.locator("#work-grid")).toContainText("E2E Starter Service");
+  await expect(page.locator("#work-grid")).toContainText("E2E Second Service");
 
   await page.locator(".work-artist").first().click();
   await expect(page).toHaveURL(/index\.html\?id=/);
   await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
+});
+
+test("an artist sees only their own services, and can still visit another artist's portfolio", async ({ page }) => {
+  await page.goto("/pages/login.html");
+  await page.locator("#email").fill("e2e-artist@example.test");
+  await page.locator("#password").fill("e2e-artist-password");
+  await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+
+  await page.goto("/pages/home.html");
+  await expect(page.locator("#works-title")).toHaveText("Mis servicios abiertos");
+  await expect(page.locator("#work-grid")).toContainText("E2E Starter Service");
+  await expect(page.locator("#work-grid")).not.toContainText("E2E Second Service");
+  const otherCard = page.locator(".artist-card").filter({ hasText: "E2E Second Artist" });
+  await expect(otherCard.locator(".artist-stats")).toHaveCount(0);
+  await otherCard.getByRole("link", { name: "E2E Second Artist", exact: true }).click();
+  await expect(page.locator("#profile-name")).toHaveText("E2E Second Artist");
+  await expect(page.locator("#profile-catalog")).toBeHidden();
+  await page.getByRole("link", { name: "Ver trabajos" }).click();
+  await expect(page.locator("#portfolio-gallery")).toContainText("Retrato del segundo artista");
+  await expect(page.getByRole("link", { name: "Comisiones", exact: true })).toHaveCount(0);
+
+  await page.goto("/pages/service.html?slug=e2e-second-service");
+  await expect(page.locator("#service-status")).toHaveText("No se encontró el servicio solicitado.");
+  await expect(page.locator("#service-content")).toBeHidden();
+
+  await page.goto("/pages/service.html?slug=e2e-starter-service");
+  await expect(page.locator("#service-title")).toHaveText("E2E Starter Service");
+  await expect(page.locator("#commission-form")).toBeHidden();
+  await expect(page.getByRole("link", { name: "Gestionar servicios" })).toBeVisible();
 });
 
 test("login reveals the password and opens account recovery", async ({ page }) => {
@@ -321,4 +338,6 @@ test("a new artist registers and lands signed in on the artist panel", async ({ 
 
   await expect(page).toHaveURL(/manage-commissions\.html$/);
   await expect(page.locator(".session-nav")).toContainText("Solicitudes recibidas");
+  await page.getByRole("link", { name: "Perfil público", exact: true }).click();
+  await expect(page.locator("#catalog-status")).toHaveText("Este artista todavía no tiene comisiones abiertas.");
 });

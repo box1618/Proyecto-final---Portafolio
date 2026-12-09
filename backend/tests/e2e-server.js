@@ -47,7 +47,7 @@ async function start() {
     avatarUrl: "https://res.cloudinary.com/example/image/upload/artfolio/avatars/e2e-artist.png",
     birthDate: new Date("1990-01-01T00:00:00.000Z")
   });
-  await UserModel.create({
+  const secondArtist = await UserModel.create({
     name: "E2E Second Artist",
     email: "e2e-second-artist@example.test",
     passwordHash: await bcrypt.hash("e2e-artist-password", 10),
@@ -81,6 +81,16 @@ async function start() {
     }],
     active: true,
     displayOrder: 0
+  });
+  await ServiceListingModel.create({
+    artistId: secondArtist._id,
+    slug: "e2e-second-service",
+    title: "E2E Second Service",
+    category: "Retrato",
+    description: "Public commission from the second artist.",
+    packages: [{ name: "Retrato", description: "Retrato completo", price: 80, deliveryDays: 7, included: "Una revisión" }],
+    active: true,
+    displayOrder: 5
   });
 
   const seededClient = await UserModel.create({

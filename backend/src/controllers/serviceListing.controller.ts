@@ -19,9 +19,14 @@ export const listPublicServices = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'El artista indicado no es válido.' });
   }
 
+  const viewerId = res.locals.userRole === 'artist' ? res.locals.userId as string : undefined;
+  if (viewerId && artist && !new Types.ObjectId(artist).equals(viewerId)) {
+    return res.status(200).json({ services: [] });
+  }
+  const owner = viewerId ?? artist;
   const artists = await UserModel.distinct('_id', {
     ...eligibleArtists,
-    ...(artist ? { _id: artist } : {})
+    ...(owner ? { _id: owner } : {})
   });
   const services = await ServiceListingModel.find({ active: true, artistId: { $in: artists } })
     .sort({ displayOrder: 1, title: 1 })
@@ -34,7 +39,8 @@ export const listPublicServices = async (req: Request, res: Response) => {
 
 export const getPublicService = async (req: Request, res: Response) => {
   const slug = typeof req.params.slug === 'string' ? req.params.slug.trim().toLowerCase() : '';
-  const service = await ServiceListingModel.findOne({ slug, active: true }).select('-__v').lean();
+  const ownServices = res.locals.userRole === 'artist' ? { artistId: res.locals.userId } : {};
+  const service = await ServiceListingModel.findOne({ slug, active: true, ...ownServices }).select('-__v').lean();
   if (!service?.artistId || !await UserModel.exists({ _id: service.artistId, ...eligibleArtists })) {
     return res.status(404).json({ error: 'No se encontró el servicio solicitado.' });
   }

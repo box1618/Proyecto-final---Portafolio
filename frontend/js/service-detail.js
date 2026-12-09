@@ -4,6 +4,7 @@ const detailContent = document.querySelector("#service-content");
 const packageOptions = document.querySelector("#package-options");
 const requestStatus = document.querySelector("#request-status");
 const requestButton = document.querySelector("#submit-commission");
+const commissionForm = document.querySelector("#commission-form");
 const sessionNote = document.querySelector("#request-session-note");
 const requestDescription = document.querySelector("#commission-message");
 const referenceInput = document.querySelector("#commission-references");
@@ -12,6 +13,7 @@ const referencePreviews = document.querySelector("#reference-previews");
 let currentService = null;
 let selectedPackage = null;
 let submitting = false;
+let serviceViewer = null;
 
 // ---------- Imágenes de referencia (máx. 10, 5 MB cada una) ----------
 const MAX_REFERENCES = 10;
@@ -116,6 +118,10 @@ function toneFor(text) {
 }
 
 function updateRequestAccess() {
+  const canRequest = !Artfolio.isArtist(serviceViewer);
+  commissionForm.hidden = !canRequest;
+  document.querySelector("#manage-service-link").hidden = canRequest;
+  if (!canRequest) return;
   const signedIn = Boolean(Artfolio.getToken());
   requestButton.formNoValidate = !signedIn;
   requestButton.textContent = signedIn ? "Solicitar comisión" : "Iniciar sesión y solicitar";
@@ -273,6 +279,7 @@ async function loadService() {
     return;
   }
   try {
+    serviceViewer = await Artfolio.sessionUser();
     const result = await Artfolio.request(`/services/${encodeURIComponent(detailSlug)}`);
     if (!result.service || !Array.isArray(result.service.packages) || !result.service.packages.length) {
       throw new Error("Los datos del servicio están incompletos.");
@@ -287,10 +294,10 @@ async function loadService() {
   }
 }
 
-document.querySelector("#commission-form").addEventListener("submit", async (event) => {
+commissionForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  if (submitting || !currentService || !selectedPackage) return;
+  if (submitting || commissionForm.hidden || !currentService || !selectedPackage) return;
 
   if (!Artfolio.getToken()) {
     signInToContinue();
@@ -342,5 +349,4 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
 });
 
 window.addEventListener("artfolio:shared-session-change", saveDraft);
-updateRequestAccess();
 void loadService();

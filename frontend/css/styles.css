@@ -133,9 +133,14 @@ body {
   padding: 0 24px 80px;
 }
 
+.profile-shell:has(.profile-main[hidden]) {
+  grid-template-columns: minmax(0, 540px);
+}
+
 .profile-card {
   position: sticky;
   top: 108px;
+  scroll-margin-top: 110px;
   padding: 30px 28px 26px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -532,49 +537,6 @@ body {
 
 .commission-link i { margin-left: 4px; }
 
-/* ---------- Sobre mí ---------- */
-
-.about-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 32px;
-  max-width: var(--max);
-  margin: 0 auto 80px;
-  padding: 46px clamp(24px, 4vw, 54px);
-  border-radius: var(--radius);
-  background:
-    radial-gradient(circle at 88% 18%, rgba(178, 68, 44, .55) 0 10%, transparent 10.5%),
-    var(--ink-fixed);
-  border: 1px solid var(--line);
-  color: var(--on-dark);
-}
-
-.about-strip .eyebrow { color: #d88a73; }
-
-.about-strip h2 {
-  margin: 4px 0 6px;
-  font-size: clamp(30px, 4vw, 44px);
-}
-
-.about-strip p {
-  max-width: 52ch;
-  color: rgba(248, 244, 235, .68);
-  font-size: 13px;
-}
-
-.about-strip .primary-button {
-  flex-shrink: 0;
-  border-color: var(--on-dark);
-  background: var(--on-dark);
-  color: var(--ink-fixed);
-}
-
-.about-strip .primary-button:hover {
-  border-color: #d88a73;
-  background: #d88a73;
-}
-
 /* ---------- Pie ---------- */
 
 .footer {
@@ -589,6 +551,8 @@ body {
 }
 
 .footer .logo { color: var(--ink); }
+
+.footer a:not(.logo) { text-decoration: underline; }
 
 .footer p { margin: 0; }
 
@@ -718,15 +682,6 @@ body {
   .commission-art { min-height: 190px; }
 
   .commission-meta { flex-wrap: wrap; }
-
-  .about-strip {
-    align-items: flex-start;
-    flex-direction: column;
-    margin: 0 16px 48px;
-    padding: 30px 22px;
-  }
-
-  .about-strip .primary-button { width: 100%; }
 
   .footer {
     flex-wrap: wrap;

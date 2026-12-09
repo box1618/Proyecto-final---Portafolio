@@ -10,6 +10,7 @@ let artists = [];
 let services = [];
 let artistsById = new Map();
 let selectedCategory = ALL;
+let viewer = null;
 
 function el(tag, className, text) {
   const element = document.createElement(tag);
@@ -72,12 +73,16 @@ function createArtistCard(artist, serviceCount) {
   const portfolio = el("a", "artist-portfolio-link", "Ver portafolio");
   portfolio.href = `portfolio.html?id=${encodeURIComponent(artist.id)}`;
   portfolio.setAttribute("aria-label", `Ver portafolio de ${artist.name}`);
-  const stats = el("p", "artist-stats");
-  stats.append(
-    el("strong", "", String(serviceCount)),
-    document.createTextNode(serviceCount === 1 ? " comisión abierta" : " comisiones abiertas")
-  );
-  body.append(avatarCircle(artist, "artist-avatar"), name, handle, title, stats, portfolio);
+  body.append(avatarCircle(artist, "artist-avatar"), name, handle, title);
+  if (Artfolio.canViewArtistServices(viewer, artist.id)) {
+    const stats = el("p", "artist-stats");
+    stats.append(
+      el("strong", "", String(serviceCount)),
+      document.createTextNode(serviceCount === 1 ? " comisión abierta" : " comisiones abiertas")
+    );
+    body.append(stats);
+  }
+  body.append(portfolio);
 
   card.append(banner, body);
   return card;
@@ -156,8 +161,7 @@ function renderWorks() {
 }
 
 function greet() {
-  const user = Artfolio.getStoredUser();
-  const firstName = user && user.name ? user.name.split(/\s+/)[0] : "";
+  const firstName = viewer?.name?.split(/\s+/)[0];
   if (!firstName) return;
   const greeting = document.querySelector("#home-greeting");
   greeting.textContent = `Hola, ${firstName}.`;
@@ -165,8 +169,13 @@ function greet() {
 }
 
 async function loadHome() {
-  greet();
   try {
+    viewer = await Artfolio.sessionUser();
+    greet();
+    if (viewer?.role === "artist") {
+      document.querySelector("#works-title").textContent = "Mis servicios abiertos";
+      document.querySelector("#home-services-link").textContent = "Mis servicios";
+    }
     const [artistResult, serviceResult] = await Promise.all([
       Artfolio.request("/users/artists"),
       Artfolio.request("/services")

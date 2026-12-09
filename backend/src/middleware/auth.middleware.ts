@@ -24,6 +24,11 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   next();
 };
 
+export const optionalAuth: RequestHandler = (req, res, next) => {
+  if (req.get('authorization') === undefined) return next();
+  return requireAuth(req, res, next);
+};
+
 export function requireRole(...roles: Array<'client' | 'artist' | 'admin'>): RequestHandler {
   return (_req, res, next) => {
     if (!roles.includes(res.locals.userRole)) {

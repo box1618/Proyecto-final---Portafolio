@@ -5,7 +5,7 @@ const manageRequestsButton = document.getElementById("manage-requests-button");
 const managePortfolioButton = document.getElementById("manage-portfolio-button");
 if (profileId) {
   const artistQuery = `?id=${encodeURIComponent(profileId)}`;
-  document.querySelectorAll('a[href="pages/portfolio.html"], .nav-links a[href="index.html"], .nav-links a[href="index.html#about"], .profile-tabs a[href="index.html"]').forEach((link) => {
+  document.querySelectorAll('a[href="pages/portfolio.html"], .profile-tabs a[href="index.html"]').forEach((link) => {
     const url = new URL(link.href);
     url.search = artistQuery;
     link.href = url.href;
@@ -68,13 +68,16 @@ async function loadProfile() {
   updateProfileAvatar(profile.name, profile.avatarUrl);
   updateProfileBanner(profile.bannerUrl);
 
-  if (!Artfolio.getToken()) return;
-  const self = await Artfolio.request("/users/me").then((result) => result.user).catch(() => null);
+  const self = await Artfolio.sessionUser().catch(() => undefined);
+  if (self === undefined || !Artfolio.canViewArtistServices(self, profile.id)) return false;
+
   if (profile.id === self?.id && Artfolio.isArtist(self)) {
     managePortfolioButton.hidden = false;
     manageServicesButton.hidden = false;
     manageRequestsButton.hidden = false;
   }
+  document.getElementById("profile-catalog").hidden = false;
+  return true;
 }
 
-loadProfile();
+const profileReady = loadProfile();
