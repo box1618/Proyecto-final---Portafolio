@@ -1,7 +1,8 @@
 import { Schema, model, Types, type Document } from 'mongoose';
 
 export interface ICommissionDelivery {
-  imageUrl: string;
+  imageUrl?: string;
+  privateAsset?: string;
   message?: string;
   deliveredAt: Date;
 }
@@ -32,7 +33,8 @@ export interface ICommission extends Document {
 }
 
 const commissionDeliverySchema = new Schema<ICommissionDelivery>({
-  imageUrl: { type: String, required: true, trim: true },
+  imageUrl: { type: String, trim: true },
+  privateAsset: { type: String, trim: true },
   message: { type: String, trim: true, maxlength: 500 },
   deliveredAt: { type: Date, default: Date.now }
 }, { _id: false });

@@ -293,7 +293,9 @@ test("user controller rejects invalid registration and login payloads", async ()
     { name: "Name", email: "bad", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-01-01" },
     { name: "Name", email: "artist@example.test", password: "weak", repeatPassword: "weak", birthDate: "2000-01-01" },
     { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass2", birthDate: "2000-01-01" },
-    { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-02-30" }
+    { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-02-30" },
+    { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-01-01", accountType: "admin" },
+    { name: "Name", email: "artist@example.test", password: "Example-pass1", repeatPassword: "Example-pass1", birthDate: "2000-01-01", accountType: ["artist"] }
   ];
   for (const body of invalidRegistrationBodies) {
     const response = createResponse();
@@ -494,7 +496,7 @@ test("commission status updates validate input and ownership", async () => {
   await commissionController.updateCommissionStatus({ body: { status: "pending" }, params: { id: "not-an-id" } }, response);
   assert.equal(response.statusCode, 400);
 
-  const restore = stubStatic(CommissionModel, "findOneAndUpdate", () => ({ select: async () => null }));
+  const restore = stubStatic(CommissionModel, "findOne", async () => null);
   try {
     response = createResponse();
     response.locals = { userId: objectId(), userRole: "artist" };
@@ -561,20 +563,21 @@ test("profile avatar controller handles configuration, missing files and Cloudin
   const originalUploadStream = cloudinary.uploader.upload_stream;
   try {
     await withEnv({
+      MEDIA_STORAGE: "cloudinary",
       CLOUDINARY_CLOUD_NAME: undefined,
       CLOUDINARY_API_KEY: undefined,
       CLOUDINARY_API_SECRET: undefined
     }, async () => {
-      const response = createResponse();
-      await updateMyAvatar({}, response);
-      assert.equal(response.statusCode, 503);
-
-      const bannerResponse = createResponse();
-      await updateMyBanner({}, bannerResponse);
-      assert.equal(bannerResponse.statusCode, 503);
+      for (const upload of [updateMyAvatar, updateMyBanner]) {
+        await assert.rejects(
+          () => upload({ file: { buffer: Buffer.from("x") } }, createResponse()),
+          (error) => error instanceof HttpError && error.status === 503
+        );
+      }
     });
 
     await withEnv({
+      MEDIA_STORAGE: "cloudinary",
       CLOUDINARY_CLOUD_NAME: "cloud",
       CLOUDINARY_API_KEY: "key",
       CLOUDINARY_API_SECRET: "secret"
@@ -606,18 +609,25 @@ test("profile avatar controller handles configuration, missing files and Cloudin
 
 test("service image controller handles configuration, empty files and Cloudinary results", async () => {
   const originalUploadStream = cloudinary.uploader.upload_stream;
+  function upload(files, response = createResponse()) {
+    response.locals = { userId: objectId() };
+    return uploadServiceImages({ files }, response);
+  }
   try {
     await withEnv({
+      MEDIA_STORAGE: "cloudinary",
       CLOUDINARY_CLOUD_NAME: undefined,
       CLOUDINARY_API_KEY: undefined,
       CLOUDINARY_API_SECRET: undefined
     }, async () => {
-      const response = createResponse();
-      await uploadServiceImages({ files: [] }, response);
-      assert.equal(response.statusCode, 503);
+      await assert.rejects(
+        () => upload([{ buffer: Buffer.from("x") }]),
+        (error) => error instanceof HttpError && error.status === 503
+      );
     });
 
     await withEnv({
+      MEDIA_STORAGE: "cloudinary",
       CLOUDINARY_CLOUD_NAME: "cloud",
       CLOUDINARY_API_KEY: "key",
       CLOUDINARY_API_SECRET: "secret"
@@ -634,7 +644,7 @@ test("service image controller handles configuration, empty files and Cloudinary
         end: () => callback(null, { secure_url: "https://res.cloudinary.com/example/image/upload/service.png" })
       });
       response = createResponse();
-      await uploadServiceImages({ files: [{ buffer: Buffer.from("a") }, { buffer: Buffer.from("b") }] }, response);
+      await upload([{ buffer: Buffer.from("a") }, { buffer: Buffer.from("b") }], response);
       assert.equal(response.statusCode, 201);
       assert.equal(response.payload.images.length, 2);
 
@@ -642,7 +652,7 @@ test("service image controller handles configuration, empty files and Cloudinary
         end: () => callback(new Error("upload failed"), undefined)
       });
       await assert.rejects(
-        () => uploadServiceImages({ files: [{ buffer: Buffer.from("a") }] }, createResponse()),
+        () => upload([{ buffer: Buffer.from("a") }]),
         (error) => error instanceof HttpError && error.status === 502
       );
 
@@ -650,7 +660,7 @@ test("service image controller handles configuration, empty files and Cloudinary
         end: () => callback(null, {})
       });
       await assert.rejects(
-        () => uploadServiceImages({ files: [{ buffer: Buffer.from("a") }] }, createResponse()),
+        () => upload([{ buffer: Buffer.from("a") }]),
         (error) => error instanceof HttpError && error.status === 502
       );
     });
@@ -659,24 +669,19 @@ test("service image controller handles configuration, empty files and Cloudinary
   }
 });
 
-test("reference images must come from the references folder of our Cloudinary account", async () => {
-  const { parseReferenceImages, MAX_REFERENCE_IMAGES } = require("../dist/utils/referenceImages");
-  const valid = "https://res.cloudinary.com/unit-cloud/image/upload/v1/artfolio/references/a.png";
-  await withEnv({
-    CLOUDINARY_CLOUD_NAME: "unit-cloud",
-    CLOUDINARY_API_KEY: "key",
-    CLOUDINARY_API_SECRET: "secret"
-  }, () => {
-    assert.deepEqual(parseReferenceImages(undefined), { value: [] });
-    assert.deepEqual(parseReferenceImages([valid, valid]), { value: [valid] });
-    assert.ok("error" in parseReferenceImages("not-an-array"));
-    assert.ok("error" in parseReferenceImages(["https://evil.example/a.png"]));
-    assert.ok("error" in parseReferenceImages(["https://res.cloudinary.com/other/image/upload/artfolio/references/a.png"]));
-    assert.ok("error" in parseReferenceImages(["https://res.cloudinary.com/unit-cloud/image/upload/artfolio/services/a.png"]));
-    assert.match(parseReferenceImages(Array(MAX_REFERENCE_IMAGES + 1).fill(valid)).error, /máximo 10/);
-  });
-  await withEnv({ CLOUDINARY_CLOUD_NAME: undefined }, () => {
-    assert.ok("error" in parseReferenceImages([valid]));
+test("references require a signed receipt issued to the client", async () => {
+  const { parseReferenceImages, referenceReceipt, MAX_REFERENCE_IMAGES } = require("../dist/utils/referenceImages");
+  const client = objectId();
+  const asset = `artfolio/references/${client}/facd7ecb-f209-4daf-b3ac-ba7fe41c0685.png`;
+  await withEnv({ JWT_SECRET: "unit-test-secret-with-32-characters" }, () => {
+    const valid = referenceReceipt(asset);
+    assert.deepEqual(parseReferenceImages(undefined, client), { value: [] });
+    assert.deepEqual(parseReferenceImages([valid, valid], client), { value: [asset] });
+    assert.ok("error" in parseReferenceImages([valid], objectId()));
+    assert.ok("error" in parseReferenceImages([valid.replace(".png:", ".jpg:")], client));
+    assert.ok("error" in parseReferenceImages("not-an-array", client));
+    assert.ok("error" in parseReferenceImages(["https://evil.example/a.png"], client));
+    assert.match(parseReferenceImages(Array(MAX_REFERENCE_IMAGES + 1).fill(valid), client).error, /máximo 10/);
   });
 
   const response = createResponse();

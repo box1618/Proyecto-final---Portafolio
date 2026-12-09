@@ -50,7 +50,7 @@ function renderWorks() {
     item.className = "work-item";
 
     const image = document.createElement("img");
-    image.src = work.imageUrl;
+    image.src = Artfolio.mediaUrl(work.imageUrl);
     image.alt = "";
     image.loading = "lazy";
 

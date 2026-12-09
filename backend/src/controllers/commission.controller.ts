@@ -1,15 +1,38 @@
 //controlador para manejar las solicitudes de comisión entre clientes y artistas
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { v2 as cloudinary } from 'cloudinary';
 import { CommissionModel, type ICommission } from '../models/Commission';
 import { ServiceListingModel } from '../models/ServiceListing';
 import { UserModel } from '../models/User';
-import { getCloudinaryConfig } from '../conf/env';
 import { HttpError } from '../utils/httpError';
 import { toCommissionDto } from '../utils/serializers';
-import { findStudioArtist } from '../utils/studioArtist';
 import { parseReferenceImages, withReferenceAccess } from '../utils/referenceImages';
+import { canResolvePrivateImage, discardPrivateImage, privateImageUrl, uploadPrivateImage } from '../utils/privateCommissionMedia';
+
+const transitions: Record<ICommission['status'], ICommission['status'][]> = {
+  pending: ['accepted', 'rejected'],
+  accepted: ['in_progress', 'completed'],
+  in_progress: ['completed'],
+  completed: [],
+  rejected: []
+};
+
+function availableStatuses(commission: { status: ICommission['status']; delivery?: ICommission['delivery'] }) {
+  return transitions[commission.status].filter((status) =>
+    status !== 'completed' || Boolean(commission.delivery?.privateAsset || commission.delivery?.imageUrl));
+}
+
+function commissionResponse<T extends Pick<ICommission, '_id' | 'status' | 'delivery' | 'referenceImages'>>(commission: T, role: string) {
+  const { delivery, ...dto } = toCommissionDto(commission);
+  const imageUrl = delivery?.privateAsset
+    ? (canResolvePrivateImage(delivery.privateAsset) ? privateImageUrl(delivery.privateAsset) : undefined)
+    : delivery?.imageUrl;
+  return {
+    ...withReferenceAccess(dto, role),
+    ...(role !== 'client' ? { availableStatuses: availableStatuses(commission) } : {}),
+    ...(imageUrl ? { delivery: { imageUrl, deliveredAt: delivery?.deliveredAt, message: delivery?.message } } : {})
+  };
+}
 
 export const createCommission = async (req: Request, res: Response) => {
   const body: unknown = req.body;
@@ -32,14 +55,13 @@ export const createCommission = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Selecciona un servicio y paquete válidos.' });
   }
 
-  const references = parseReferenceImages(data.referenceImages);
-  if ('error' in references) {
-    return res.status(400).json({ error: references.error });
-  }
-
   const clientId = res.locals.userId;
   if (typeof clientId !== 'string' || !Types.ObjectId.isValid(clientId)) {
     return res.status(401).json({ error: 'La sesión no es válida; inicia sesión nuevamente.' });
+  }
+  const references = parseReferenceImages(data.referenceImages, clientId);
+  if ('error' in references) {
+    return res.status(400).json({ error: references.error });
   }
 
   const listing = await ServiceListingModel.findOne({ _id: listingId, active: true });
@@ -52,10 +74,9 @@ export const createCommission = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'El paquete seleccionado ya no está disponible.' });
   }
 
-  // la comisión va al dueño del servicio los servicios sin dueño son del artista principal
   const artist = listing.artistId
     ? await UserModel.findOne({ _id: listing.artistId, role: { $in: ['artist', 'admin'] } }).select('_id role')
-    : await findStudioArtist();
+    : null;
   if (!artist) {
     return res.status(503).json({
       error: 'Todavía no existe una cuenta de artista o administrador que reciba la comisión.'
@@ -110,7 +131,8 @@ export const getCommissions = async (_req: Request, res: Response) => {
     .sort({ requestedAt: -1 })
     .select('-__v')
     .lean();
-  const result = commissions.map((commission) => withReferenceAccess(toCommissionDto(commission), role));
+  res.set('Cache-Control', 'private, no-store');
+  const result = commissions.map((commission) => commissionResponse(commission, role));
   if (role === 'client') {
     return res.status(200).json({ commissions: result });
   }
@@ -132,14 +154,6 @@ export const getCommissions = async (_req: Request, res: Response) => {
   });
 };
 
-const commissionStatuses: ICommission['status'][] = [
-  'pending',
-  'accepted',
-  'in_progress',
-  'completed',
-  'rejected'
-];
-
 export const updateCommissionStatus = async (req: Request, res: Response) => {
   const body: unknown = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -147,7 +161,7 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
   }
 
   const status = (body as Record<string, unknown>).status;
-  if (typeof status !== 'string' || !commissionStatuses.includes(status as ICommission['status'])) {
+  if (typeof status !== 'string' || !Object.hasOwn(transitions, status)) {
     return res.status(400).json({ error: 'El estado solicitado no es válido.' });
   }
   const commissionId = req.params.id;
@@ -159,56 +173,44 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
   const filter = role === 'admin'
     ? { _id: commissionId }
     : { _id: commissionId, artistId: res.locals.userId };
+  const current = await CommissionModel.findOne(filter);
+  if (!current) return res.status(404).json({ error: 'No se encontró una comisión asignada a esta cuenta.' });
+  if (status === current.status) {
+    return res.set('Cache-Control', 'private, no-store').status(200).json({
+      message: 'La comisión ya tiene ese estado.',
+      commission: commissionResponse(current.toObject(), role)
+    });
+  }
+  if (!availableStatuses(current).includes(status as ICommission['status'])) {
+    const message = status === 'completed' && transitions[current.status].includes(status)
+      ? 'Primero debes entregar la obra al cliente.'
+      : 'No puedes cambiar la comisión a ese estado.';
+    return res.status(409).json({ error: message });
+  }
+
   const update = status === 'completed'
     ? { $set: { status, completedAt: new Date() } }
     : { $set: { status }, $unset: { completedAt: 1 } };
 
-  const commission = await CommissionModel.findOneAndUpdate(filter, update, {
+  const commission = await CommissionModel.findOneAndUpdate({ ...filter, status: current.status }, update, {
     returnDocument: 'after',
     runValidators: true
   }).select('-__v');
 
   if (!commission) {
-    return res.status(404).json({ error: 'No se encontró una comisión asignada a esta cuenta.' });
+    return res.status(409).json({ error: 'El estado cambió. Recarga la comisión y vuelve a intentarlo.' });
   }
 
-  return res.status(200).json({
+  return res.set('Cache-Control', 'private, no-store').status(200).json({
     message: 'Estado de la comisión actualizado.',
-    commission: withReferenceAccess(toCommissionDto(commission.toObject()), role)
+    commission: commissionResponse(commission.toObject(), role)
   });
 };
-
-function uploadDeliveryImage(buffer: Buffer): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      { folder: 'artfolio/deliveries', resource_type: 'image' },
-      (error, result) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        if (!result?.secure_url) {
-          reject(new Error('Cloudinary no devolvió una URL segura para la entrega.'));
-          return;
-        }
-        resolve(result.secure_url);
-      }
-    );
-    stream.end(buffer);
-  });
-}
 
 export const deliverCommission = async (req: Request, res: Response) => {
   const commissionId = req.params.id;
   if (typeof commissionId !== 'string' || !Types.ObjectId.isValid(commissionId)) {
     return res.status(400).json({ error: 'El identificador de comisión no es válido.' });
-  }
-
-  const cloudinaryConfig = getCloudinaryConfig();
-  if (!cloudinaryConfig) {
-    return res.status(503).json({
-      error: 'El envío de obra requiere CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.'
-    });
   }
 
   const file = req.file;
@@ -231,34 +233,38 @@ export const deliverCommission = async (req: Request, res: Response) => {
   if (!commission) {
     return res.status(404).json({ error: 'No se encontró una comisión asignada a esta cuenta.' });
   }
-  if (commission.status === 'pending' || commission.status === 'rejected') {
-    return res.status(400).json({
-      error: 'Acepta la solicitud antes de enviar el trabajo al cliente.'
+  if (!['accepted', 'in_progress'].includes(commission.status)) {
+    return res.status(409).json({
+      error: 'Solo puedes enviar una obra si la comisión está aceptada o en progreso.'
     });
   }
 
-  cloudinary.config({
-    cloud_name: cloudinaryConfig.cloudName,
-    api_key: cloudinaryConfig.apiKey,
-    api_secret: cloudinaryConfig.apiSecret
-  });
-
-  let imageUrl: string;
+  let privateAsset: string;
   try {
-    imageUrl = await uploadDeliveryImage(file.buffer);
-  } catch {
-    throw new HttpError(502, 'No se pudo subir la obra a Cloudinary.');
+    privateAsset = await uploadPrivateImage(file.buffer, 'deliveries', commissionId);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(502, 'No se pudo guardar la obra.');
   }
 
-  commission.delivery = {
-    imageUrl,
+  const delivery = {
+    privateAsset,
     message: message || undefined,
     deliveredAt: new Date()
   };
-  await commission.save();
+  const updated = await CommissionModel.findOneAndUpdate(
+    { ...filter, status: commission.status, 'delivery.deliveredAt': commission.delivery?.deliveredAt ?? null },
+    { $set: { delivery } },
+    { returnDocument: 'after', runValidators: true }
+  );
+  if (!updated) {
+    await discardPrivateImage(privateAsset);
+    return res.status(409).json({ error: 'La comisión cambió durante la subida. Recarga y vuelve a intentarlo.' });
+  }
+  if (commission.delivery?.privateAsset) await discardPrivateImage(commission.delivery.privateAsset);
 
-  return res.status(200).json({
+  return res.set('Cache-Control', 'private, no-store').status(200).json({
     message: 'Trabajo enviado al cliente.',
-    commission: toCommissionDto(commission.toObject())
+    commission: commissionResponse(updated.toObject(), role)
   });
 };

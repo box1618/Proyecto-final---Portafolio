@@ -10,7 +10,7 @@ export interface IServicePackage {
 }
 
 export interface IServiceListing extends Document {
-  /** Artista dueño del servicio. Los servicios antiguos sin dueño pertenecen al artista principal. */
+  /** Los servicios antiguos sin dueño se ocultan hasta que se les asigne uno. */
   artistId?: Types.ObjectId;
   slug: string;
   category: string;

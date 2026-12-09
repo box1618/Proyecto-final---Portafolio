@@ -24,7 +24,7 @@ function updateProfileAvatar(name, avatarUrl) {
   }
 
   const image = document.createElement("img");
-  image.src = avatarUrl;
+  image.src = Artfolio.mediaUrl(avatarUrl);
   image.alt = "";
   avatar.replaceChildren(image);
 }
@@ -37,7 +37,7 @@ function updateProfileBanner(bannerUrl) {
     return;
   }
 
-  banner.src = bannerUrl;
+  banner.src = Artfolio.mediaUrl(bannerUrl);
   banner.hidden = false;
 }
 

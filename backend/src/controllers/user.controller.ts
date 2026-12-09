@@ -4,7 +4,7 @@ import type { HydratedDocument } from 'mongoose';
 import { getBcryptSaltRounds } from '../conf/env';
 import { UserModel, type IPortfolioWork, type IUser } from '../models/User';
 import { createAuthToken } from '../utils/auth.util';
-import { isValidEmail, parseAdultBirthDate, PASSWORD_PATTERN } from '../utils/authValidation';
+import { isValidEmail, isValidNewPassword, parseAdultBirthDate, PASSWORD_REQUIREMENTS } from '../utils/authValidation';
 import { findStudioArtist } from '../utils/studioArtist';
 
 const publicUser = (user: { id: string; name: string; email: string; role: string }) => ({
@@ -176,17 +176,20 @@ export const registerUser = async (req: Request, res: Response) => {
   const password = typeof data.password === 'string' ? data.password : '';
   const repeatPassword = typeof data.repeatPassword === 'string' ? data.repeatPassword : '';
   const birthDate = parseAdultBirthDate(data.birthDate);
+  // Tipo de cuenta elegido en el registro. Nunca se acepta 'admin' ni el campo 'role'.
+  const accountType = data.accountType === undefined ? 'client' : data.accountType;
 
   if (!name || name.length > 50) {
     return res.status(400).json({ error: 'El nombre es obligatorio y debe tener máximo 50 caracteres.' });
   }
+  if (accountType !== 'client' && accountType !== 'artist') {
+    return res.status(400).json({ error: 'Elige si quieres una cuenta de cliente o de artista.' });
+  }
   if (!isValidEmail(email)) {
     return res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
   }
-  if (!PASSWORD_PATTERN.test(password)) {
-    return res.status(400).json({
-      error: 'La contraseña debe tener entre 8 y 128 caracteres, una mayúscula, una minúscula y un número.'
-    });
+  if (!isValidNewPassword(password)) {
+    return res.status(400).json({ error: PASSWORD_REQUIREMENTS });
   }
   if (password !== repeatPassword) {
     return res.status(400).json({ error: 'Las contraseñas no coinciden.' });
@@ -202,7 +205,15 @@ export const registerUser = async (req: Request, res: Response) => {
     }
 
     const passwordHash = await bcrypt.hash(password, getBcryptSaltRounds());
-    const user = await UserModel.create({ name, email, passwordHash, birthDate, role: 'client' });
+    const user = await UserModel.create({
+      name,
+      email,
+      passwordHash,
+      birthDate,
+      role: accountType,
+      // El nombre de usuario sirve de @handle inicial para el perfil público del artista.
+      ...(accountType === 'artist' ? { handle: toHandle(name) } : {})
+    });
 
     return res.status(201).json({
       message: 'Usuario registrado exitosamente.',
@@ -226,11 +237,11 @@ export const loginUser = async (req: Request, res: Response) => {
   const data = body as Record<string, unknown>;
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
   const password = typeof data.password === 'string' ? data.password : '';
-  if (!isValidEmail(email) || !password) {
+  if (!isValidEmail(email) || !password || Buffer.byteLength(password, 'utf8') > 72) {
     return res.status(400).json({ error: 'Ingresa un correo y contraseña válidos.' });
   }
 
-  const user = await UserModel.findOne({ email }).select('+passwordHash');
+  const user = await UserModel.findOne({ email }).select('+passwordHash +sessionVersion');
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
   }
@@ -238,9 +249,22 @@ export const loginUser = async (req: Request, res: Response) => {
   return res.status(200).json({
     message: 'Inicio de sesión exitoso.',
     user: publicUser(user),
-    token: createAuthToken(user.id)
+    token: createAuthToken(user.id, user.sessionVersion)
   });
 };
+
+/** Convierte el nombre en un @handle válido (letras, números, punto, guion y guion bajo). */
+function toHandle(name: string): string | undefined {
+  const handle = name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/^@/, '')
+    .replace(/\s+/g, '.')
+    .replace(/[^a-zA-Z0-9._-]/g, '')
+    .slice(0, 30)
+    .toLowerCase();
+  return handle || undefined;
+}
 
 function isDuplicateKeyError(error: unknown): boolean {
   return Boolean(

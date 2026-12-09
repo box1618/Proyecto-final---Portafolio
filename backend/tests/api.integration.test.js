@@ -1,4 +1,6 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { after, before, test } = require("node:test");
 const bcrypt = require("bcrypt");
 const mongoose = require("mongoose");
@@ -64,6 +66,7 @@ before(async () => {
     });
   }
   process.env.CLOUDINARY_CLOUD_NAME = "integration-cloud";
+  process.env.MEDIA_STORAGE = "cloudinary";
   process.env.CLOUDINARY_API_KEY = "integration-key";
   process.env.CLOUDINARY_API_SECRET = "integration-secret";
 
@@ -302,6 +305,100 @@ test("registration validates age and never accepts a requested role", { skip: !p
   assert.equal((await login.json()).user.role, "client");
 });
 
+test("people can register as artists but never as admins", { skip: !process.env.TEST_MONGO_URI }, async () => {
+  const base = {
+    password: "Example-pass1",
+    repeatPassword: "Example-pass1",
+    birthDate: "1995-05-05"
+  };
+  const admin = await postJson("/api/users/register", {
+    ...base,
+    name: "Wannabe Admin",
+    email: "wannabe-admin@example.test",
+    accountType: "admin"
+  });
+  assert.equal(admin.status, 400);
+
+  const response = await postJson("/api/users/register", {
+    ...base,
+    name: "Nueva Artista",
+    email: "new-artist@example.test",
+    accountType: "artist"
+  });
+  assert.equal(response.status, 201);
+  const registered = await response.json();
+  assert.equal(registered.user.role, "artist");
+  assert.equal(typeof registered.token, "string");
+
+  const stored = await UserModel.findOne({ email: "new-artist@example.test" });
+  assert.equal(stored.role, "artist");
+  assert.equal(stored.handle, "nueva.artista");
+
+  // Un artista nuevo no reemplaza al artista principal (la cuenta más antigua).
+  const studio = await fetch(`${baseUrl}/api/users/artist`);
+  assert.equal((await studio.json()).user.id, artist.id);
+
+  await UserModel.deleteOne({ _id: stored._id });
+});
+
+test("a password reset is single-use and signs out previous sessions", { skip: !process.env.TEST_MONGO_URI }, async (t) => {
+  const email = "recovery-test@example.test";
+  const account = await UserModel.create({
+    name: "Recovery Test",
+    email,
+    passwordHash: await bcrypt.hash("Original-key1", 10),
+    role: "client"
+  });
+  t.after(() => UserModel.deleteOne({ _id: account.id }));
+
+  const resetEnv = {
+    RESEND_API_KEY: "test-email-key",
+    PASSWORD_RESET_FROM: "Artfolio <test@example.test>",
+    PUBLIC_FRONTEND_URL: "http://localhost:5500"
+  };
+  for (const [key, value] of Object.entries(resetEnv)) {
+    const oldValue = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (oldValue === undefined) delete process.env[key];
+      else process.env[key] = oldValue;
+    });
+  }
+  let sentLink;
+  const realFetch = global.fetch;
+  t.mock.method(global, "fetch", (input, options) => {
+    if (input !== "https://api.resend.com/emails") return realFetch(input, options);
+    const message = JSON.parse(options.body);
+    assert.deepEqual(message.to, [email]);
+    sentLink = message.text.match(/https?:\/\/\S+/)[0];
+    return Promise.resolve(new Response(null, { status: 202 }));
+  });
+
+  const tokenBeforeReset = createAuthToken(account.id);
+  const requested = await postJson("/api/users/password-reset/request", { email });
+  const missing = await postJson("/api/users/password-reset/request", { email: "unknown@example.test" });
+  assert.equal(requested.status, 202);
+  assert.equal(missing.status, 202);
+  assert.deepEqual(await requested.json(), await missing.json());
+  const token = new URLSearchParams(new URL(sentLink).hash.slice(1)).get("token");
+  assert.ok(token);
+
+  const oversize = await postJson("/api/users/password-reset", { token, password: `Reset1${"á".repeat(36)}` });
+  assert.equal(oversize.status, 400);
+  const password = "New-reset-key1";
+  const updated = await postJson("/api/users/password-reset", { token, password });
+  assert.equal(updated.status, 200);
+  const replay = await postJson("/api/users/password-reset", { token, password });
+  assert.equal(replay.status, 400);
+
+  const oldSession = await fetch(`${baseUrl}/api/users/me`, { headers: authHeaders(tokenBeforeReset) });
+  assert.equal(oldSession.status, 401);
+  const signedIn = await postJson("/api/users/login", { email, password });
+  assert.equal(signedIn.status, 200);
+  const newSession = await fetch(`${baseUrl}/api/users/me`, { headers: authHeaders((await signedIn.json()).token) });
+  assert.equal(newSession.status, 200);
+});
+
 test("artists can create and edit service listings while clients cannot", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const listing = {
     slug: "integration-portrait",
@@ -378,6 +475,7 @@ test("artist username updates are persisted in MongoDB", { skip: !process.env.TE
 
 test("commission routes enforce roles and scope records to their owners", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const listing = await ServiceListingModel.create({
+    artistId: artist.id,
     slug: "integration-role-test",
     category: "Test",
     title: "Role test service",
@@ -441,10 +539,10 @@ test("commission routes enforce roles and scope records to their owners", { skip
       "Content-Type": "application/json",
       Authorization: `Bearer ${artistToken}`
     },
-    body: JSON.stringify({ status: "completed" })
+    body: JSON.stringify({ status: "accepted" })
   });
   assert.equal(updated.status, 200);
-  assert.equal((await updated.json()).commission.status, "completed");
+  assert.equal((await updated.json()).commission.status, "accepted");
 });
 
 test("catalog commission uses the stored package price instead of a client price", { skip: !process.env.TEST_MONGO_URI }, async () => {
@@ -484,8 +582,8 @@ function putJson(path, body, token) {
 }
 
 function stubCloudinary(handler) {
-  cloudinary.uploader.upload_stream = (_options, callback) => ({
-    end: () => handler(callback)
+  cloudinary.uploader.upload_stream = (options, callback) => ({
+    end: () => handler(callback, options)
   });
 }
 
@@ -621,6 +719,21 @@ test("public and manageable service listings are available", { skip: !process.en
   assert.equal(missing.status, 404);
 });
 
+test("legacy services without an owner stay hidden and cannot receive commissions", { skip: !process.env.TEST_MONGO_URI }, async (t) => {
+  const legacy = await ServiceListingModel.create(validListingBody("unassigned-test"));
+  t.after(() => ServiceListingModel.deleteOne({ _id: legacy._id }));
+  const catalog = await fetch(`${baseUrl}/api/services`);
+  assert.ok(!(await catalog.json()).services.some((service) => service.id === legacy.id));
+  const detail = await fetch(`${baseUrl}/api/services/${legacy.slug}`);
+  assert.equal(detail.status, 404);
+  const commission = await postJson("/api/commissions", {
+    listingId: legacy.id,
+    packageId: legacy.packages[0].id,
+    description: "The service has no owner"
+  }, clientToken);
+  assert.equal(commission.status, 503);
+});
+
 test("service mutations validate input and reject duplicate slugs", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const artistToken = createAuthToken(artist.id);
 
@@ -677,7 +790,25 @@ test("reference images are attached by the client and unlocked for the artist on
   const unauthenticated = await fetch(`${baseUrl}/api/commissions/references`, { method: "POST" });
   assert.equal(unauthenticated.status, 401);
 
-  const reference = "https://res.cloudinary.com/integration-cloud/image/upload/v1/artfolio/references/ref.png";
+  let assetId;
+  stubCloudinary((callback, options) => {
+    assert.equal(options.type, "authenticated");
+    assetId = options.public_id;
+    callback(null, { public_id: assetId, format: "png", type: "authenticated" });
+  });
+  let reference;
+  try {
+    const uploaded = await fetch(`${baseUrl}/api/commissions/references`, {
+      method: "POST",
+      headers: authHeaders(clientToken),
+      body: imageForm("images", "reference.png")
+    });
+    assert.equal(uploaded.status, 201);
+    [reference] = (await uploaded.json()).images;
+    assert.doesNotMatch(reference, /^https?:/);
+  } finally {
+    restoreCloudinary();
+  }
   const created = await postJson("/api/commissions", {
     listingId: serviceListing.id,
     packageId: serviceListing.packages[0].id,
@@ -702,8 +833,14 @@ test("reference images are attached by the client and unlocked for the artist on
     headers: { "Content-Type": "application/json", ...authHeaders(artistToken) },
     body: JSON.stringify({ status: "accepted" })
   });
-  assert.deepEqual((await accepted.json()).commission.referenceImages, [reference]);
-  assert.deepEqual((await findMine()).referenceImages, [reference]);
+  const acceptedCommission = (await accepted.json()).commission;
+  const signed = new URL(acceptedCommission.referenceImages[0]);
+  assert.equal(signed.searchParams.get("public_id"), assetId);
+  assert.equal(signed.searchParams.get("type"), "authenticated");
+  assert.ok(signed.searchParams.get("signature"));
+  assert.ok(signed.searchParams.get("expires_at"));
+  assert.equal(new URL(acceptedCommission.referenceDownloads[0]).searchParams.get("attachment"), "true");
+  assert.equal((await findMine()).referenceImages.length, 1);
 
   await CommissionModel.deleteOne({ _id: commission.id });
 });
@@ -736,7 +873,7 @@ test("admins see every commission and missing clients are returned as null", { s
   assert.equal(found.client, null);
 });
 
-test("commission status updates enforce ownership and clear completedAt", { skip: !process.env.TEST_MONGO_URI }, async () => {
+test("commission status updates enforce ownership and reject reopening a completed commission", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const client = await UserModel.findOne({ email: "integration-client@example.test" });
   const admin = await UserModel.findOne({ email: "integration-admin@example.test" });
   const target = await CommissionModel.create({
@@ -759,10 +896,8 @@ test("commission status updates enforce ownership and clear completedAt", { skip
   const artistToken = createAuthToken(artist.id);
 
   const pending = await patchJson(`/api/commissions/${target.id}/status`, { status: "pending" }, artistToken);
-  assert.equal(pending.status, 200);
-  const pendingCommission = (await pending.json()).commission;
-  assert.equal(pendingCommission.status, "pending");
-  assert.equal(pendingCommission.completedAt, undefined);
+  assert.equal(pending.status, 409);
+  assert.ok((await CommissionModel.findById(target.id)).completedAt);
 
   const foreign = await patchJson(
     `/api/commissions/${target.id}/status`,
@@ -776,7 +911,7 @@ test("commission status updates enforce ownership and clear completedAt", { skip
     { status: "accepted" },
     createAuthToken(admin.id)
   );
-  assert.equal(adminUpdate.status, 200);
+  assert.equal(adminUpdate.status, 409);
 
   const badStatus = await patchJson(`/api/commissions/${target.id}/status`, { status: "unknown" }, artistToken);
   assert.equal(badStatus.status, 400);
@@ -1009,6 +1144,7 @@ test("service images validate files and return secure URLs", { skip: !process.en
 test("artists send the finished artwork to the client", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const artistToken = createAuthToken(artist.id);
   const listing = await ServiceListingModel.create({
+    artistId: artist.id,
     slug: "integration-delivery",
     category: "Test",
     title: "Delivery test service",
@@ -1040,8 +1176,7 @@ test("artists send the finished artwork to the client", { skip: !process.env.TES
     headers: authHeaders(artistToken),
     body: imageForm("image", "pending.png")
   });
-  assert.equal(pending.status, 400);
-  assert.match((await pending.json()).error, /Acepta la solicitud/);
+  assert.equal(pending.status, 409);
 
   const forbidden = await fetch(deliveryUrl, {
     method: "POST",
@@ -1052,6 +1187,8 @@ test("artists send the finished artwork to the client", { skip: !process.env.TES
 
   const accepted = await patchJson(`/api/commissions/${created.id}/status`, { status: "accepted" }, artistToken);
   assert.equal(accepted.status, 200);
+  const premature = await patchJson(`/api/commissions/${created.id}/status`, { status: "completed" }, artistToken);
+  assert.equal(premature.status, 409);
 
   const withoutFile = await fetch(deliveryUrl, {
     method: "POST",
@@ -1072,9 +1209,13 @@ test("artists send the finished artwork to the client", { skip: !process.env.TES
     restoreCloudinary();
   }
 
-  const imageUrl = "https://res.cloudinary.com/integration/image/upload/artfolio/deliveries/final.png";
+  let assetId;
   const message = "Ilustración final con todos los ajustes aplicados.";
-  stubCloudinary((callback) => callback(null, { secure_url: imageUrl }));
+  stubCloudinary((callback, options) => {
+    assert.equal(options.type, "authenticated");
+    assetId = options.public_id;
+    callback(null, { public_id: assetId, format: "png", type: "authenticated" });
+  });
   try {
     const form = imageForm("image", "final.png");
     form.append("message", message);
@@ -1085,7 +1226,8 @@ test("artists send the finished artwork to the client", { skip: !process.env.TES
     });
     assert.equal(response.status, 200);
     const delivered = (await response.json()).commission;
-    assert.equal(delivered.delivery.imageUrl, imageUrl);
+    assert.equal(new URL(delivered.delivery.imageUrl).searchParams.get("public_id"), assetId);
+    assert.equal(delivered.delivery.privateAsset, undefined);
     assert.equal(delivered.delivery.message, message);
     assert.ok(delivered.delivery.deliveredAt);
   } finally {
@@ -1095,6 +1237,76 @@ test("artists send the finished artwork to the client", { skip: !process.env.TES
   const clientList = await fetch(`${baseUrl}/api/commissions`, { headers: authHeaders(clientToken) });
   assert.equal(clientList.status, 200);
   const deliveredCommission = (await clientList.json()).commissions.find((item) => item.id === created.id);
-  assert.equal(deliveredCommission.delivery.imageUrl, imageUrl);
+  assert.equal(new URL(deliveredCommission.delivery.imageUrl).searchParams.get("type"), "authenticated");
   assert.equal(deliveredCommission.delivery.message, message);
+  const completed = await patchJson(`/api/commissions/${created.id}/status`, { status: "completed" }, artistToken);
+  assert.equal(completed.status, 200);
+  assert.ok((await completed.json()).commission.completedAt);
+});
+
+test("MongoDB serves real public uploads and denies unsigned access to private images without Cloudinary", {
+  skip: !process.env.TEST_MONGO_URI
+}, async (t) => {
+  for (const name of ["MEDIA_STORAGE", "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"]) {
+    const previous = process.env[name];
+    delete process.env[name];
+    t.after(() => {
+      if (previous !== undefined) process.env[name] = previous;
+    });
+  }
+  const image = fs.readFileSync(path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg"));
+  const artistToken = createAuthToken(artist.id);
+  const realImage = (field) => imageForm(field, "photo.jpg", "image/jpeg", image);
+  const upload = (route, field, token, form = realImage(field)) => fetch(`${baseUrl}${route}`, {
+    method: "POST", headers: authHeaders(token), body: form
+  });
+  async function assertPublicImage(url) {
+    assert.match(url, /^\/api\/media\/public\/[0-9a-f-]+$/);
+    const response = await fetch(`${baseUrl}${url}`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /^image\/jpeg/);
+    assert.equal(response.headers.get("cross-origin-resource-policy"), "cross-origin");
+    assert.ok((await response.arrayBuffer()).byteLength > 0);
+  }
+
+  for (const [field, resultKey] of [["avatar", "avatarUrl"], ["banner", "bannerUrl"]]) {
+    const response = await upload(`/api/users/me/${field}`, field, artistToken);
+    assert.equal(response.status, 200);
+    await assertPublicImage((await response.json())[resultKey]);
+  }
+
+  const invalid = await upload("/api/services/images", "images", artistToken, imageForm("images", "bad.jpg", "image/jpeg", "not an image"));
+  assert.equal(invalid.status, 400);
+  const uploaded = await upload("/api/services/images", "images", artistToken);
+  assert.equal(uploaded.status, 201);
+  const { images } = await uploaded.json();
+  await assertPublicImage(images[0]);
+  const createdService = await postJson("/api/services", { ...validListingBody("mongo-photo-service"), images }, artistToken);
+  assert.equal(createdService.status, 201);
+  assert.deepEqual((await createdService.json()).service.images, images);
+
+  const reference = await upload("/api/commissions/references", "images", clientToken);
+  assert.equal(reference.status, 201);
+  const referenceImages = (await reference.json()).images;
+  assert.match(referenceImages[0], /^mongo\/artfolio\/references\//);
+  const created = await postJson("/api/commissions", {
+    listingId: serviceListing.id, packageId: serviceListing.packages[0].id,
+    description: "MongoDB private media", referenceImages
+  }, clientToken);
+  assert.equal(created.status, 201);
+  const { commission } = await created.json();
+  const accepted = await patchJson(`/api/commissions/${commission.id}/status`, { status: "accepted" }, artistToken);
+  assert.equal(accepted.status, 200);
+  const view = (await accepted.json()).commission;
+  const url = new URL(view.referenceImages[0], baseUrl);
+  const signed = await fetch(url);
+  assert.equal(signed.status, 200);
+  assert.equal(signed.headers.get("cache-control"), "private, no-store");
+  assert.match(signed.headers.get("content-type"), /^image\/jpeg/);
+  const download = await fetch(`${baseUrl}${view.referenceDownloads[0]}`);
+  assert.match(download.headers.get("content-disposition"), /^attachment/);
+  assert.equal((await fetch(new URL(url.pathname, baseUrl))).status, 403);
+  assert.equal((await fetch(new URL(url.pathname.replace("/private/", "/public/"), baseUrl))).status, 404);
+  url.searchParams.set("download", "1");
+  assert.equal((await fetch(url)).status, 403);
 });

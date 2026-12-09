@@ -69,7 +69,7 @@ test("a signed-in client lands on the artists home and opens an artist page", as
   await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
 });
 
-test("login reveals the password and explains account recovery", async ({ page }) => {
+test("login reveals the password and opens account recovery", async ({ page }) => {
   await page.goto("/pages/login.html");
   await page.locator("#password").fill("Example-pass1");
 
@@ -77,8 +77,9 @@ test("login reveals the password and explains account recovery", async ({ page }
   await expect(page.locator("#password")).toHaveAttribute("type", "text");
   await expect(page.getByRole("button", { name: "Ocultar contraseña" })).toBeVisible();
 
-  await page.getByRole("button", { name: "¿Olvidaste tu contraseña?" }).click();
-  await expect(page.locator("#auth-status")).toContainText("hola@artfolio.studio");
+  await page.getByRole("link", { name: "¿Olvidaste tu contraseña?" }).click();
+  await expect(page).toHaveURL(/reset-password\.html$/);
+  await expect(page.getByRole("button", { name: "Enviar enlace de recuperación" })).toBeVisible();
 });
 
 test("a remembered session survives reload and logout updates the other tabs", async ({ page, context }) => {
@@ -170,7 +171,7 @@ test("artist hangs a work in the public portfolio and can remove it", async ({ p
   await visitor.getByRole("link", { name: "Ver portafolio de E2E Artist" }).click();
   const piece = visitor.locator(".gallery-piece").filter({ hasText: "Obra de la galería" });
   await expect(piece).toBeVisible();
-  await expect(piece.locator(".gallery-art")).toHaveAttribute("src", /ola-kanagawa\.jpg$/);
+  await expect(piece.locator(".gallery-art")).toHaveAttribute("src", /\/api\/media\/public\/[a-f0-9-]+$/);
   await expect.poll(() => piece.locator(".gallery-art").evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(piece.locator(".gallery-surround .gallery-ornament")).toHaveCount(4);
   await expect(visitor.locator("#portfolio-gallery")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -230,14 +231,11 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
   await page.locator("#confirm-password").fill("Example-pass1");
   await page.locator("#terms").check();
   await page.getByRole("button", { name: /Completar registro/ }).click();
-  await expect(page).toHaveURL(/login\.html\?registered=1&returnTo=/);
-
-  await page.locator("#email").fill(email);
-  await page.locator("#password").fill("Example-pass1");
-  await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
+  // El registro abre la sesión y regresa directo a la ficha del servicio.
   await expect(page).toHaveURL(/service\.html\?slug=e2e-starter-service$/);
   await expect(page.getByRole("button", { name: /Extended/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#commission-message")).toHaveValue(description);
+  await page.locator("#commission-references").setInputFiles(path.resolve(__dirname, "../../images/portfolio/berceuse.jpg"));
   await page.getByRole("button", { name: "Solicitar comisión", exact: true }).click();
   await expect(page.locator("#request-status")).toContainText("$65.00 USD");
 
@@ -283,17 +281,15 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("Cliente: E2E Client");
   await expect(card).toContainText("Pendiente");
+  await expect(card.locator(".references-locked")).toBeVisible();
 
   await card.locator(".status-select").selectOption("accepted");
   await card.getByRole("button", { name: "Guardar estado" }).click();
   await expect(page.locator("#commissions-status")).toHaveText("Estado actualizado.");
   await expect(page.locator(".order-card").filter({ hasText: "E2E Starter Service" })).toContainText("Aceptada");
+  await expect.poll(() => card.locator(".reference-thumb img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 
-  await card.locator('.delivery-form input[type="file"]').setInputFiles({
-    name: "final.png",
-    mimeType: "image/png",
-    buffer: Buffer.from("png-bytes")
-  });
+  await card.locator('.delivery-form input[type="file"]').setInputFiles(path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg"));
   await card.locator(".delivery-form textarea").fill("Aquí tienes la ilustración final.");
   await card.getByRole("button", { name: "Enviar trabajo" }).click();
   await expect(page.locator("#commissions-status")).toHaveText("Trabajo enviado al cliente.");
@@ -301,6 +297,28 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
   await expect(card).toContainText("Aquí tienes la ilustración final.");
   await expect(card.locator(".delivery-media img")).toHaveAttribute(
     "src",
-    "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivery.png"
+    /\/api\/media\/private\/[a-f0-9-]+\?.*signature=/
   );
+  await expect.poll(() => card.locator(".delivery-media img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  await card.locator(".status-select").selectOption("completed");
+  await card.getByRole("button", { name: "Guardar estado" }).click();
+  await expect(card).toContainText("Completada");
+  await expect(card.locator(".delivery-form")).toHaveCount(0);
+});
+
+test("a new artist registers and lands signed in on the artist panel", async ({ page }) => {
+  await page.goto("/pages/register.html?tipo=artista");
+  await expect(page.locator('input[name="accountType"][value="artist"]')).toBeChecked();
+  await page.locator("#username").fill("E2E New Artist");
+  await page.locator("#email").fill(`artist-${Date.now()}@example.test`);
+  await page.locator("#birth-day").fill("1");
+  await page.locator("#birth-month").selectOption("01");
+  await page.locator("#birth-year").fill("1995");
+  await page.locator("#password").fill("Example-pass1");
+  await page.locator("#confirm-password").fill("Example-pass1");
+  await page.locator("#terms").check();
+  await page.getByRole("button", { name: /Completar registro/ }).click();
+
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+  await expect(page.locator(".session-nav")).toContainText("Solicitudes recibidas");
 });

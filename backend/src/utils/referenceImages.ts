@@ -1,4 +1,6 @@
-import { getCloudinaryConfig } from '../conf/env';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { getJwtSecret } from '../conf/env';
+import { canResolvePrivateImage, privateImageUrl } from './privateCommissionMedia';
 
 export const MAX_REFERENCE_IMAGES = 10;
 export const REFERENCE_IMAGE_FOLDER = 'artfolio/references';
@@ -6,12 +8,18 @@ export const REFERENCE_IMAGE_FOLDER = 'artfolio/references';
 /** Estados en los que el artista ya aceptó la comisión y puede descargar las referencias. */
 const UNLOCKED_STATUSES = ['accepted', 'in_progress', 'completed'];
 
+function referenceSignature(asset: string) {
+  return createHmac('sha256', getJwtSecret()).update(`commission-reference:${asset}`).digest();
+}
+
+export function referenceReceipt(asset: string): string {
+  return `${asset}:${referenceSignature(asset).toString('hex')}`;
+}
+
 /**
- * Valida las URLs de referencia que envía el cliente al crear la comisión.
- * Solo se aceptan imágenes subidas antes a la carpeta de referencias de
- * nuestra cuenta de Cloudinary (POST /api/commissions/references).
+ * Una referencia nueva debe ser un identificador privado emitido para el cliente.
  */
-export function parseReferenceImages(value: unknown): { value: string[] } | { error: string } {
+export function parseReferenceImages(value: unknown, clientId: string): { value: string[] } | { error: string } {
   if (value === undefined || value === null) return { value: [] };
   if (!Array.isArray(value)) return { error: 'Las imágenes de referencia no son válidas.' };
   if (value.length > MAX_REFERENCE_IMAGES) {
@@ -19,17 +27,22 @@ export function parseReferenceImages(value: unknown): { value: string[] } | { er
   }
   if (value.length === 0) return { value: [] };
 
-  const cloudName = getCloudinaryConfig()?.cloudName;
-  const prefix = cloudName ? `https://res.cloudinary.com/${cloudName}/image/upload/` : null;
-  const valid = value.every((url) =>
-    typeof url === 'string' &&
-    url.length <= 500 &&
-    prefix !== null &&
-    url.startsWith(prefix) &&
-    url.includes(`/${REFERENCE_IMAGE_FOLDER}/`)
-  );
-  if (!valid) return { error: 'Las imágenes de referencia no son válidas.' };
-  return { value: [...new Set(value as string[])] };
+  const prefix = `${REFERENCE_IMAGE_FOLDER}/${clientId}/`;
+  const assets = new Set<string>();
+  for (const receipt of value) {
+    const error = 'Las imágenes de referencia no son válidas.';
+    if (typeof receipt !== 'string' || receipt.length > 250) return { error };
+    const [asset, signature, extra] = receipt.split(':');
+    const ownedAsset = asset.replace(/^mongo\//, '');
+    if (extra !== undefined || !ownedAsset.startsWith(prefix) ||
+        !/^[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)$/i.test(ownedAsset.slice(prefix.length)) ||
+        !signature || !/^[a-f0-9]{64}$/.test(signature) ||
+        !timingSafeEqual(Buffer.from(signature, 'hex'), referenceSignature(asset))) {
+      return { error };
+    }
+    assets.add(asset);
+  }
+  return { value: [...assets] };
 }
 
 /**
@@ -42,9 +55,15 @@ export function withReferenceAccess<T extends { status: string; referenceImages?
 ) {
   const images = commission.referenceImages ?? [];
   const unlocked = role === 'client' || UNLOCKED_STATUSES.includes(commission.status);
+  const visible = unlocked ? images.filter((asset) => asset.startsWith('https://') || canResolvePrivateImage(asset)) : [];
   return {
     ...commission,
-    referenceImages: unlocked ? images : [],
+    referenceImages: visible.map((asset) => asset.startsWith('https://') ? asset : privateImageUrl(asset)),
+    ...(visible.some((asset) => !asset.startsWith('https://')) ? {
+      referenceDownloads: visible.map((asset) => asset.startsWith('https://')
+        ? asset.replace('/image/upload/', '/image/upload/fl_attachment/')
+        : privateImageUrl(asset, true))
+    } : {}),
     referenceImageCount: images.length,
     referencesLocked: !unlocked
   };

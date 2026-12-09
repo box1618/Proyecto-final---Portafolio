@@ -10,7 +10,7 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export function imageArrayUpload(maxFiles: number): RequestHandler {
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_IMAGE_BYTES, files: maxFiles },
+    limits: { fileSize: MAX_IMAGE_BYTES, files: maxFiles, fields: 0, parts: maxFiles + 1 },
     fileFilter: (_req, file, callback) => {
       if (!file.mimetype.startsWith('image/')) {
         callback(new Error('Solo se permiten archivos de imagen.'));

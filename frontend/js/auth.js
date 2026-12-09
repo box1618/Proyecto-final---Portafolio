@@ -71,18 +71,6 @@ function wirePasswordStrength() {
   update();
 }
 
-function wireForgotPassword() {
-  const forgot = document.querySelector("#forgot-password");
-  if (!forgot) return;
-  forgot.addEventListener("click", () => {
-    Artfolio.showStatus(
-      authStatus,
-      "La recuperación automática aún no está activa. Escribe a hola@artfolio.studio desde tu correo registrado y restablecemos tu acceso.",
-      ""
-    );
-  });
-}
-
 if (Artfolio.consumeSessionExpired()) {
   Artfolio.showStatus(authStatus, "Tu sesión expiró. Inicia sesión de nuevo para continuar.", "error");
 } else if (authForm.dataset.authForm === "login" && authParams.get("registered") === "1") {
@@ -91,7 +79,6 @@ if (Artfolio.consumeSessionExpired()) {
 
 wirePasswordToggles();
 wirePasswordStrength();
-wireForgotPassword();
 
 if (Artfolio.getToken()) {
   Artfolio.request("/users/me")
@@ -106,6 +93,12 @@ if (Artfolio.getToken()) {
     });
 }
 
+// register.html?tipo=artista deja preseleccionada la cuenta de artista.
+if (authForm.dataset.authForm === "register" && authParams.get("tipo") === "artista") {
+  const artistOption = authForm.querySelector('input[name="accountType"][value="artist"]');
+  if (artistOption) artistOption.checked = true;
+}
+
 authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!authForm.reportValidity()) return;
@@ -113,6 +106,10 @@ authForm.addEventListener("submit", async (event) => {
   const mode = authForm.dataset.authForm;
   const email = authForm.querySelector("#email").value.trim();
   const password = authForm.querySelector("#password").value;
+  if (new TextEncoder().encode(password).length > 72) {
+    Artfolio.showStatus(authStatus, "La contraseña no puede superar 72 bytes. Si usabas una más larga, restablécela.");
+    return;
+  }
   const payload = { email, password };
 
   if (mode === "register") {
@@ -129,6 +126,7 @@ authForm.addEventListener("submit", async (event) => {
     const year = authForm.querySelector("#birth-year").value;
     payload.name = authForm.querySelector("#username").value.trim();
     payload.birthDate = `${year}-${month}-${day}`;
+    payload.accountType = authForm.querySelector('input[name="accountType"]:checked')?.value || "client";
   }
 
   const submitButton = authForm.querySelector('button[type="submit"]');
@@ -143,9 +141,9 @@ authForm.addEventListener("submit", async (event) => {
     });
 
     if (mode === "register") {
-      const params = new URLSearchParams({ registered: "1" });
-      if (returnPath) params.set("returnTo", returnPath);
-      window.location.assign(`login.html?${params}`);
+      // El registro ya devuelve un token: se abre la sesión y se va al panel del rol elegido.
+      Artfolio.setToken(result.token, false, result.user);
+      window.location.assign(destinationFor(result.user || {}));
       return;
     }
 

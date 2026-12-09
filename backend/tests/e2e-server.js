@@ -4,28 +4,20 @@ const frontendPort = Number(process.env.E2E_FRONTEND_PORT || 5500);
 process.env.JWT_SECRET = "e2e-test-secret-with-at-least-32-characters";
 process.env.PORT = String(apiPort);
 process.env.ALLOW_ORIGIN = `http://127.0.0.1:${frontendPort},http://localhost:${frontendPort}`;
-process.env.CLOUDINARY_CLOUD_NAME = "e2e-cloud";
-process.env.CLOUDINARY_API_KEY = "e2e-key";
-process.env.CLOUDINARY_API_SECRET = "e2e-secret";
+process.env.MEDIA_STORAGE = "mongo";
+process.env.CLOUDINARY_CLOUD_NAME = "";
+process.env.CLOUDINARY_API_KEY = "";
+process.env.CLOUDINARY_API_SECRET = "";
 
 const bcrypt = require("bcrypt");
 const express = require("express");
 const path = require("node:path");
 const mongoose = require("mongoose");
-const { v2: cloudinary } = require("cloudinary");
 const app = require("../dist/app").default;
 const { UserModel } = require("../dist/models/User");
 const { ServiceListingModel } = require("../dist/models/ServiceListing");
 const { CommissionModel } = require("../dist/models/Commission");
 const serverClosers = [];
-
-cloudinary.uploader.upload_stream = ({ folder }, callback) => ({
-  end: () => callback(null, {
-    secure_url: folder === "artfolio/portfolio"
-      ? `http://localhost:${frontendPort}/images/portfolio/ola-kanagawa.jpg`
-      : "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivery.png"
-  })
-});
 
 async function listen(server, name) {
   await new Promise((resolve, reject) => {

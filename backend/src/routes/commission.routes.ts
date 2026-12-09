@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import rateLimit from 'express-rate-limit';
 import {
   createCommission,
   deliverCommission,
@@ -8,13 +9,13 @@ import {
 } from '../controllers/commission.controller';
 import { uploadReferenceImages } from '../controllers/serviceImage.controller';
 import { MAX_REFERENCE_IMAGES } from '../utils/referenceImages';
-import { imageArrayUpload } from '../utils/imageUpload';
+import { imageArrayUpload, MAX_IMAGE_BYTES } from '../utils/imageUpload';
 import { requireAuth, requireRole } from '../middleware/auth.middleware';
 
 const router = Router();
 const deliveryUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 1, fieldSize: 2048, parts: 3 },
   fileFilter: (_req, file, callback) => {
     if (!file.mimetype.startsWith('image/')) {
       callback(new Error('Solo se permiten archivos de imagen.'));
@@ -24,6 +25,13 @@ const deliveryUpload = multer({
   }
 });
 const manageCommissions = [requireAuth, requireRole('artist', 'admin')];
+const uploadRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  keyGenerator: (_req, res) => String(res.locals.userId),
+  standardHeaders: true,
+  legacyHeaders: false
+});
 
 router.get('/', requireAuth, getCommissions);
 router.post('/', requireAuth, requireRole('client'), createCommission);
@@ -31,11 +39,12 @@ router.post(
   '/references',
   requireAuth,
   requireRole('client'),
+  uploadRateLimit,
   imageArrayUpload(MAX_REFERENCE_IMAGES),
   uploadReferenceImages
 );
 router.patch('/:id/status', ...manageCommissions, updateCommissionStatus);
-router.post('/:id/delivery', ...manageCommissions, (req, res, next) => {
+router.post('/:id/delivery', ...manageCommissions, uploadRateLimit, (req, res, next) => {
   deliveryUpload.single('image')(req, res, (error) => {
     if (!error) {
       next();

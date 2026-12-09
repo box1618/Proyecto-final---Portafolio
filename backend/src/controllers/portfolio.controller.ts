@@ -1,10 +1,8 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { v2 as cloudinary } from 'cloudinary';
-import { getCloudinaryConfig } from '../conf/env';
 import { UserModel } from '../models/User';
 import { HttpError } from '../utils/httpError';
-import { uploadProfileImage } from './profileAvatar.controller';
+import { uploadPublicImage } from '../utils/publicMedia';
 import { toPortfolioDto } from './user.controller';
 
 function readText(value: unknown): string {
@@ -12,16 +10,10 @@ function readText(value: unknown): string {
 }
 
 export const addPortfolioWork = async (req: Request, res: Response) => {
-  const cloudinaryConfig = getCloudinaryConfig();
   const providedImageUrl = readText(req.body?.imageUrl);
 
   if (!req.file && !providedImageUrl) {
     return res.status(400).json({ error: 'Selecciona una imagen válida para la obra.' });
-  }
-  if (req.file && !cloudinaryConfig) {
-    return res.status(503).json({
-      error: 'La subida de obras requiere CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.'
-    });
   }
 
   const title = readText(req.body?.title);
@@ -56,15 +48,11 @@ export const addPortfolioWork = async (req: Request, res: Response) => {
   }
 
   let imageUrl = providedImageUrl;
-  if (req.file && cloudinaryConfig) {
-    cloudinary.config({
-      cloud_name: cloudinaryConfig.cloudName,
-      api_key: cloudinaryConfig.apiKey,
-      api_secret: cloudinaryConfig.apiSecret
-    });
+  if (req.file) {
     try {
-      imageUrl = await uploadProfileImage(req.file.buffer, 'artfolio/portfolio', 'la obra');
-    } catch {
+      imageUrl = await uploadPublicImage(req.file.buffer, 'artfolio/portfolio');
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
       throw new HttpError(502, 'No se pudo subir la obra.');
     }
   }

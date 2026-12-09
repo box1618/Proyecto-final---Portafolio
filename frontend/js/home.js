@@ -33,7 +33,7 @@ function avatarCircle(artist, className) {
   circle.setAttribute("aria-hidden", "true");
   if (artist && artist.avatarUrl) {
     const image = document.createElement("img");
-    image.src = artist.avatarUrl;
+    image.src = Artfolio.mediaUrl(artist.avatarUrl);
     image.alt = "";
     image.loading = "lazy";
     circle.append(image);
@@ -58,7 +58,7 @@ function createArtistCard(artist, serviceCount) {
   const banner = el("div", `artist-banner commission-art tone-${toneFor(artist.id)}`);
   if (artist.bannerUrl) {
     const image = document.createElement("img");
-    image.src = artist.bannerUrl;
+    image.src = Artfolio.mediaUrl(artist.bannerUrl);
     image.alt = "";
     image.loading = "lazy";
     banner.append(image);
@@ -90,7 +90,7 @@ function createWorkCard(service) {
   const art = el("div", `work-media commission-art tone-${toneFor(service.slug)}`);
   if (service.images[0]) {
     const image = document.createElement("img");
-    image.src = service.images[0];
+    image.src = Artfolio.mediaUrl(service.images[0]);
     image.alt = "";
     image.loading = "lazy";
     art.append(image);

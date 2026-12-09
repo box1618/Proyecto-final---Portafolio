@@ -13,7 +13,7 @@ function workMedia(work) {
 
   const image = document.createElement("img");
   image.className = "gallery-art";
-  image.src = work.imageUrl;
+  image.src = Artfolio.mediaUrl(work.imageUrl);
   image.alt = work.title;
   image.loading = "lazy";
 

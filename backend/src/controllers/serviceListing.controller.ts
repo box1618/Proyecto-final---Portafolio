@@ -3,29 +3,15 @@ import { Types } from 'mongoose';
 import { ServiceListingModel } from '../models/ServiceListing';
 import { toServiceDto } from '../utils/serializers';
 import { validateServiceListingInput } from '../utils/serviceListingValidation';
-import { findStudioArtist } from '../utils/studioArtist';
-
-/**
- * Filtro de servicios de un artista. Los servicios creados antes de que cada
- * servicio tuviera dueño (sin artistId) pertenecen al artista principal.
- */
-function ownedBy(artistId: string, isStudioArtist: boolean) {
-  return isStudioArtist
-    ? { $or: [{ artistId }, { artistId: null }] }
-    : { artistId };
-}
-
-async function studioArtistId(): Promise<string | null> {
-  const studio = await findStudioArtist();
-  return studio ? String(studio.id) : null;
-}
+import { UserModel } from '../models/User';
 
 /** Filtro de lo que puede editar la cuenta actual: el admin todo, el artista lo suyo. */
-async function manageableFilter(res: Response) {
+function manageableFilter(res: Response) {
   if (res.locals.userRole === 'admin') return {};
-  const userId = String(res.locals.userId);
-  return ownedBy(userId, (await studioArtistId()) === userId);
+  return { artistId: res.locals.userId };
 }
+
+const eligibleArtists = { role: { $in: ['artist', 'admin'] as const } };
 
 export const listPublicServices = async (req: Request, res: Response) => {
   const artist = typeof req.query.artist === 'string' ? req.query.artist.trim() : undefined;
@@ -33,29 +19,30 @@ export const listPublicServices = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'El artista indicado no es válido.' });
   }
 
-  const studioId = await studioArtistId();
-  const filter = artist ? { active: true, ...ownedBy(artist, artist === studioId) } : { active: true };
-  const services = await ServiceListingModel.find(filter)
+  const artists = await UserModel.distinct('_id', {
+    ...eligibleArtists,
+    ...(artist ? { _id: artist } : {})
+  });
+  const services = await ServiceListingModel.find({ active: true, artistId: { $in: artists } })
     .sort({ displayOrder: 1, title: 1 })
     .select('-__v')
     .lean();
   return res.status(200).json({
-    services: services.map((service) => {
-      const dto = toServiceDto(service);
-      return { ...dto, artistId: dto.artistId ?? studioId };
-    })
+    services: services.map(toServiceDto)
   });
 };
 
 export const getPublicService = async (req: Request, res: Response) => {
   const slug = typeof req.params.slug === 'string' ? req.params.slug.trim().toLowerCase() : '';
   const service = await ServiceListingModel.findOne({ slug, active: true }).select('-__v').lean();
-  if (!service) return res.status(404).json({ error: 'No se encontró el servicio solicitado.' });
+  if (!service?.artistId || !await UserModel.exists({ _id: service.artistId, ...eligibleArtists })) {
+    return res.status(404).json({ error: 'No se encontró el servicio solicitado.' });
+  }
   return res.status(200).json({ service: toServiceDto(service) });
 };
 
 export const listManageableServices = async (_req: Request, res: Response) => {
-  const services = await ServiceListingModel.find(await manageableFilter(res))
+  const services = await ServiceListingModel.find(manageableFilter(res))
     .sort({ displayOrder: 1, title: 1 })
     .select('-__v')
     .lean();
@@ -87,7 +74,7 @@ export const updateService = async (req: Request, res: Response) => {
   if ('error' in validation) return res.status(400).json({ error: validation.error });
 
   try {
-    const filter = { _id: serviceId, ...(await manageableFilter(res)) };
+    const filter = { _id: serviceId, ...manageableFilter(res) };
     const service = await ServiceListingModel.findOneAndUpdate(filter, validation.value, {
       returnDocument: 'after',
       runValidators: true
