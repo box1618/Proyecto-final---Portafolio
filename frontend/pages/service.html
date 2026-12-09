@@ -5,12 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Consulta los detalles y paquetes de esta comisión.">
   <title>Detalles de comisión - Artfolio Studio</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../css/service-detail.css">
+  <script src="../js/theme.js"></script>
 </head>
-<body>
+<body data-base="../">
   <header class="service-header">
     <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
-    <a class="back-link" href="../index.html">← Volver a comisiones</a>
+    <nav class="service-header-nav" aria-label="Navegación de la comisión">
+      <a class="back-link" href="../index.html">← Volver a comisiones</a>
+      <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
+    </nav>
   </header>
 
   <main class="service-page">
@@ -38,6 +43,7 @@
         <h2>Elige el alcance</h2>
         <div id="package-options" class="package-options" role="group" aria-label="Paquetes disponibles"></div>
         <section id="selected-package" class="selected-package" aria-live="polite"></section>
+        <p id="request-session-note" class="request-session-note" hidden></p>
         <form id="commission-form">
           <label for="commission-message">Cuéntale al artista sobre tu idea</label>
           <textarea id="commission-message" maxlength="1800" rows="5" placeholder="Describe tu proyecto, referencias y cualquier detalle importante." required></textarea>
@@ -49,6 +55,8 @@
   </main>
 
   <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/session-ui.js"></script>
   <script src="../js/service-detail.js"></script>
 </body>
 </html>

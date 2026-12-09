@@ -1,16 +1,16 @@
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../conf/env';
 
 export function createAuthToken(userId: string): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) {
-    throw new Error('JWT_SECRET debe tener al menos 32 caracteres');
-  }
-  return jwt.sign({}, secret, { subject: userId, expiresIn: '7d' });
+  return jwt.sign({}, getJwtSecret(), { subject: userId, expiresIn: '7d' });
 }
 
 export function verifyAuthToken(token: string): string | null {
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) {
+  let secret: string;
+  try {
+    secret = getJwtSecret();
+  } catch {
+    // A missing or invalid secret must never validate a token.
     return null;
   }
 

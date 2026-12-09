@@ -1,30 +1,17 @@
-const apiBaseUrl = window.ARTFOLIO_CONFIG.apiBaseUrl.replace(/\/$/, "");
 const profileParams = new URLSearchParams(window.location.search);
 const profileId = profileParams.get("id");
 const editButton = document.getElementById("edit-profile-button");
 const manageServicesButton = document.getElementById("manage-services-button");
+const manageRequestsButton = document.getElementById("manage-requests-button");
 
 if (editButton) editButton.hidden = true;
 if (manageServicesButton) manageServicesButton.hidden = true;
-
-function getAccessToken() {
-  return sessionStorage.getItem("artfolioToken") || localStorage.getItem("artfolioToken");
-}
-
-function getInitials(name) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-}
+if (manageRequestsButton) manageRequestsButton.hidden = true;
 
 function updateProfileAvatar(name, avatarUrl) {
   const avatar = document.getElementById("profile-avatar");
   if (!avatarUrl) {
-    avatar.textContent = getInitials(name);
+    avatar.textContent = Artfolio.getInitials(name);
     return;
   }
 
@@ -47,35 +34,27 @@ function updateProfileBanner(bannerUrl) {
 }
 
 async function loadProfile() {
-  const token = getAccessToken();
+  const token = Artfolio.getToken();
   let profile = null;
-  let selfProfile = null;
+  let selfProfile = Artfolio.getStoredUser();
 
   if (token) {
     try {
-      const selfResponse = await fetch(`${apiBaseUrl}/users/me`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (selfResponse.ok) selfProfile = (await selfResponse.json()).user;
-    } catch {
+      selfProfile = (await Artfolio.request("/users/me")).user;
+      Artfolio.setStoredUser(selfProfile);
+    } catch (error) {
+      if (error && error.status === 401) selfProfile = null;
       // The public fallback remains visible if the session cannot be validated.
     }
   }
 
-  if (profileId) {
-    try {
-      const response = await fetch(`${apiBaseUrl}/users/${encodeURIComponent(profileId)}`);
-      if (response.ok) profile = (await response.json()).user;
-    } catch {
-      profile = null;
-    }
-  } else {
-    try {
-      const response = await fetch(`${apiBaseUrl}/users/artist`);
-      if (response.ok) profile = (await response.json()).user;
-    } catch {
-      profile = null;
-    }
+  try {
+    const path = profileId
+      ? `/users/${encodeURIComponent(profileId)}`
+      : "/users/artist";
+    profile = (await Artfolio.request(path)).user;
+  } catch {
+    profile = null;
   }
 
   if (!profile) return;
@@ -92,6 +71,7 @@ async function loadProfile() {
   const canEdit = ownsProfile && (selfProfile.role === "admin" || selfProfile.role === "artist");
   if (editButton) editButton.hidden = !canEdit;
   if (manageServicesButton) manageServicesButton.hidden = !canEdit;
+  if (manageRequestsButton) manageRequestsButton.hidden = !canEdit;
 }
 
 loadProfile();

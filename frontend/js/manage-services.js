@@ -1,4 +1,3 @@
-const managerApiBase = window.ARTFOLIO_CONFIG.apiBaseUrl.replace(/\/$/, "");
 const serviceForm = document.querySelector("#service-form");
 const editorStatus = document.querySelector("#editor-status");
 const listStatus = document.querySelector("#list-status");
@@ -9,23 +8,6 @@ const imageFiles = document.querySelector("#service-images");
 let serviceImages = [];
 let services = [];
 let uploadingImages = false;
-
-function getManagerToken() {
-  return sessionStorage.getItem("artfolioToken") || localStorage.getItem("artfolioToken");
-}
-
-function setStatus(element, message, tone) {
-  element.hidden = false;
-  element.textContent = message;
-  element.classList.toggle("error", tone === "error");
-  element.classList.toggle("success", tone === "success");
-}
-
-async function parseResponse(response, fallback) {
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || fallback);
-  return result;
-}
 
 function buildPackageField(labelText, name, value, type, attributes = {}) {
   const label = document.createElement("label");
@@ -46,7 +28,7 @@ function buildPackageField(labelText, name, value, type, attributes = {}) {
 
 function addPackageEditor(packageData = {}) {
   if (packageList.children.length >= 5) {
-    setStatus(editorStatus, "Un servicio puede tener hasta 5 paquetes.", "error");
+    Artfolio.showStatus(editorStatus, "Un servicio puede tener hasta 5 paquetes.", "error");
     return;
   }
 
@@ -67,7 +49,7 @@ function addPackageEditor(packageData = {}) {
   removeButton.textContent = "Quitar paquete";
   removeButton.addEventListener("click", () => {
     if (packageList.children.length === 1) {
-      setStatus(editorStatus, "Cada servicio necesita al menos un paquete.", "error");
+      Artfolio.showStatus(editorStatus, "Cada servicio necesita al menos un paquete.", "error");
       return;
     }
     card.remove();
@@ -114,7 +96,7 @@ function resetEditor() {
 }
 
 function editService(service) {
-  document.querySelector("#service-id").value = service._id;
+  document.querySelector("#service-id").value = service.id;
   document.querySelector("#service-slug").value = service.slug;
   document.querySelector("#service-slug").disabled = true;
   document.querySelector("#service-category").value = service.category;
@@ -135,7 +117,7 @@ function editService(service) {
 function renderServiceList() {
   serviceList.replaceChildren();
   if (!services.length) {
-    setStatus(listStatus, "Todavía no hay servicios. Puedes crear el primero desde el formulario.", "");
+    Artfolio.showStatus(listStatus, "Todavía no hay servicios. Puedes crear el primero desde el formulario.", "");
     return;
   }
 
@@ -162,36 +144,32 @@ function renderServiceList() {
 }
 
 async function loadServices() {
-  const response = await fetch(`${managerApiBase}/services/manage`, {
-    headers: { Authorization: `Bearer ${getManagerToken()}` }
-  });
-  const result = await parseResponse(response, "No se pudieron cargar los servicios.");
+  const result = await Artfolio.request("/services/manage");
   services = result.services;
   renderServiceList();
 }
 
 async function authorizeArtist() {
-  const token = getManagerToken();
-  if (!token) {
-    window.location.replace(`login.html?returnTo=${encodeURIComponent("manage-services.html")}`);
+  if (!Artfolio.getToken()) {
+    Artfolio.goToLogin("manage-services.html");
     return false;
   }
 
-  const response = await fetch(`${managerApiBase}/users/me`, {
-    headers: { Authorization: `Bearer ${token}` }
-  });
-  if (response.status === 401) {
-    localStorage.removeItem("artfolioToken");
-    sessionStorage.removeItem("artfolioToken");
-    window.location.replace(`login.html?returnTo=${encodeURIComponent("manage-services.html")}`);
-    return false;
+  try {
+    const result = await Artfolio.request("/users/me");
+    if (!["admin", "artist"].includes(result.user?.role)) {
+      window.location.replace("client-dashboard.html");
+      return false;
+    }
+    Artfolio.setStoredUser(result.user);
+    return true;
+  } catch (error) {
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("manage-services.html");
+      return false;
+    }
+    throw error;
   }
-  const result = await parseResponse(response, "No se pudo validar la sesión.");
-  if (!["admin", "artist"].includes(result.user?.role)) {
-    window.location.replace("../index.html");
-    return false;
-  }
-  return true;
 }
 
 imageFiles.addEventListener("change", async () => {
@@ -199,11 +177,11 @@ imageFiles.addEventListener("change", async () => {
   imageFiles.value = "";
   if (!files.length) return;
   if (uploadingImages) {
-    setStatus(editorStatus, "Espera a que termine la subida actual.", "error");
+    Artfolio.showStatus(editorStatus, "Espera a que termine la subida actual.", "error");
     return;
   }
   if (serviceImages.length + files.length > 6) {
-    setStatus(editorStatus, "Puedes guardar hasta 6 imágenes por servicio.", "error");
+    Artfolio.showStatus(editorStatus, "Puedes guardar hasta 6 imágenes por servicio.", "error");
     return;
   }
 
@@ -213,19 +191,21 @@ imageFiles.addEventListener("change", async () => {
   uploadingImages = true;
   imageFiles.disabled = true;
   uploadButton.classList.add("uploading");
-  setStatus(editorStatus, "Subiendo imágenes a Cloudinary...", "");
+  Artfolio.showStatus(editorStatus, "Subiendo imágenes a Cloudinary...", "");
   try {
-    const response = await fetch(`${managerApiBase}/services/images`, {
+    const result = await Artfolio.request("/services/images", {
       method: "POST",
-      headers: { Authorization: `Bearer ${getManagerToken()}` },
       body: formData
     });
-    const result = await parseResponse(response, "No se pudieron subir las imágenes.");
     serviceImages.push(...result.images);
     renderImages();
-    setStatus(editorStatus, "Imágenes subidas. Guarda el servicio para publicar los cambios.", "success");
+    Artfolio.showStatus(editorStatus, "Imágenes subidas. Guarda el servicio para publicar los cambios.", "success");
   } catch (error) {
-    setStatus(editorStatus, error instanceof Error ? error.message : "No se pudieron subir las imágenes.", "error");
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("manage-services.html");
+      return;
+    }
+    Artfolio.showStatus(editorStatus, error instanceof Error ? error.message : "No se pudieron subir las imágenes.", "error");
   } finally {
     uploadingImages = false;
     imageFiles.disabled = false;
@@ -236,7 +216,7 @@ imageFiles.addEventListener("change", async () => {
 serviceForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (uploadingImages) {
-    setStatus(editorStatus, "Espera a que termine la subida de imágenes antes de guardar.", "error");
+    Artfolio.showStatus(editorStatus, "Espera a que termine la subida de imágenes antes de guardar.", "error");
     return;
   }
   if (!serviceForm.reportValidity()) return;
@@ -265,24 +245,23 @@ serviceForm.addEventListener("submit", async (event) => {
   const serviceId = document.querySelector("#service-id").value;
   const saveButton = serviceForm.querySelector(".save-button");
   saveButton.disabled = true;
-  setStatus(editorStatus, "Guardando servicio...", "");
+  Artfolio.showStatus(editorStatus, "Guardando servicio...", "");
 
   try {
-    const response = await fetch(`${managerApiBase}/services${serviceId ? `/${encodeURIComponent(serviceId)}` : ""}`, {
+    const result = await Artfolio.request(`/services${serviceId ? `/${encodeURIComponent(serviceId)}` : ""}`, {
       method: serviceId ? "PUT" : "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${getManagerToken()}`
-      },
-      body: JSON.stringify(serviceData)
+      body: serviceData
     });
-    const result = await parseResponse(response, "No se pudo guardar el servicio.");
-    setStatus(editorStatus, result.mensaje || "Servicio guardado.", "success");
+    Artfolio.showStatus(editorStatus, result.message || "Servicio guardado.", "success");
     await loadServices();
     resetEditor();
-    setStatus(editorStatus, "Servicio guardado y catálogo actualizado.", "success");
+    Artfolio.showStatus(editorStatus, "Servicio guardado y catálogo actualizado.", "success");
   } catch (error) {
-    setStatus(editorStatus, error instanceof Error ? error.message : "No se pudo guardar el servicio.", "error");
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("manage-services.html");
+      return;
+    }
+    Artfolio.showStatus(editorStatus, error instanceof Error ? error.message : "No se pudo guardar el servicio.", "error");
   } finally {
     saveButton.disabled = false;
   }
@@ -298,7 +277,11 @@ async function initializeManager() {
     resetEditor();
     await loadServices();
   } catch (error) {
-    setStatus(listStatus, error instanceof Error ? error.message : "No se pudo cargar el panel.", "error");
+    if (error && error.status === 401) {
+      Artfolio.goToLogin("manage-services.html");
+      return;
+    }
+    Artfolio.showStatus(listStatus, error instanceof Error ? error.message : "No se pudo cargar el panel.", "error");
   }
 }
 

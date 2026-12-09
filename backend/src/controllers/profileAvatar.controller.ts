@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import { v2 as cloudinary } from 'cloudinary';
+import { getCloudinaryConfig } from '../conf/env';
 import { UserModel } from '../models/User';
+import { HttpError } from '../utils/httpError';
 
 function uploadProfileImage(buffer: Buffer, folder: string, label: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -29,10 +31,8 @@ async function updateProfileImage(
   folder: string,
   label: string
 ) {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
-  if (!cloudName || !apiKey || !apiSecret) {
+  const cloudinaryConfig = getCloudinaryConfig();
+  if (!cloudinaryConfig) {
     return res.status(503).json({
       error: 'La subida de imágenes requiere CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.'
     });
@@ -42,9 +42,9 @@ async function updateProfileImage(
   }
 
   cloudinary.config({
-    cloud_name: cloudName,
-    api_key: apiKey,
-    api_secret: apiSecret
+    cloud_name: cloudinaryConfig.cloudName,
+    api_key: cloudinaryConfig.apiKey,
+    api_secret: cloudinaryConfig.apiSecret
   });
 
   try {
@@ -56,10 +56,9 @@ async function updateProfileImage(
     ).select('_id avatarUrl bannerUrl');
     if (!user) return res.status(404).json({ error: 'No se encontró la cuenta.' });
     const savedImageUrl = field === 'avatarUrl' ? user.avatarUrl : user.bannerUrl;
-    return res.status(200).json({ mensaje: `Se actualizó ${label}.`, [field]: savedImageUrl });
-  } catch (error) {
-    console.error(`Error al subir ${label}:`, error);
-    return res.status(502).json({ error: `No se pudo subir o guardar ${label}.` });
+    return res.status(200).json({ message: `Se actualizó ${label}.`, [field]: savedImageUrl });
+  } catch {
+    throw new HttpError(502, `No se pudo subir o guardar ${label}.`);
   }
 }
 

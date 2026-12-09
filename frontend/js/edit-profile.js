@@ -1,42 +1,12 @@
-const apiBaseUrl = window.ARTFOLIO_CONFIG.apiBaseUrl.replace(/\/$/, "");
-const token = sessionStorage.getItem("artfolioToken") || localStorage.getItem("artfolioToken");
 const form = document.getElementById("edit-profile-form");
 const status = document.getElementById("edit-profile-status");
 const avatarFileInput = document.getElementById("edit-avatar-file");
 const bannerFileInput = document.getElementById("edit-banner-file");
 
-function showStatus(message, isError = false) {
-  status.hidden = false;
-  status.textContent = message;
-  status.classList.toggle("error", isError);
-}
-
-async function readApiResponse(response, fallbackMessage) {
-  const body = await response.text();
-  let result;
-  try {
-    result = body ? JSON.parse(body) : {};
-  } catch {
-    const message = body.trim();
-    throw new Error(message
-      ? `El servidor respondió (${response.status}): ${message.slice(0, 180)}`
-      : fallbackMessage);
-  }
-
-  if (!response.ok) {
-    throw new Error(result.error || result.message || fallbackMessage);
-  }
-  return result;
-}
-
-function initials(name) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-}
-
 function updateAvatar(name, avatarUrl) {
   const avatar = document.getElementById("edit-avatar");
   if (!avatarUrl) {
-    avatar.textContent = initials(name);
+    avatar.textContent = Artfolio.getInitials(name);
     return;
   }
 
@@ -58,26 +28,30 @@ function updateBanner(bannerUrl) {
   preview.hidden = false;
 }
 
+function handleSessionError(error) {
+  if (error && error.status === 401) {
+    Artfolio.goToLogin("edit-profile.html");
+    return true;
+  }
+  return false;
+}
+
 async function loadEditableProfile() {
-  if (!token) {
-    window.location.assign("login.html?returnTo=edit-profile.html");
+  if (!Artfolio.getToken()) {
+    Artfolio.goToLogin("edit-profile.html");
     return;
   }
 
   try {
-    const response = await fetch(`${apiBaseUrl}/users/me`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    const result = await readApiResponse(response, "No se pudo cargar el perfil.");
-
+    const result = await Artfolio.request("/users/me");
     const profile = result.user;
-    if (profile.role !== "admin" && profile.role !== "artist") {
-      showStatus("Solo el administrador o un artista pueden editar este perfil.", true);
-      form.querySelectorAll("input, textarea, button").forEach((field) => { field.disabled = true; });
-      bannerFileInput.disabled = true;
+    if (!Artfolio.isArtist(profile)) {
+      // Los clientes editan su perfil desde su propio panel.
+      window.location.replace("client-dashboard.html");
       return;
     }
 
+    Artfolio.setStoredUser(profile);
     document.getElementById("edit-name").value = profile.name;
     document.getElementById("edit-handle").value = profile.handle;
     document.getElementById("edit-title").value = profile.artistTitle;
@@ -86,7 +60,12 @@ async function loadEditableProfile() {
     updateAvatar(profile.name, profile.avatarUrl);
     updateBanner(profile.bannerUrl);
   } catch (error) {
-    showStatus(error instanceof Error ? error.message : "No se pudo cargar el perfil.", true);
+    if (handleSessionError(error)) return;
+    Artfolio.showStatus(
+      status,
+      error instanceof Error ? error.message : "No se pudo cargar el perfil.",
+      "error"
+    );
   }
 }
 
@@ -96,7 +75,7 @@ form.addEventListener("submit", async (event) => {
 
   const submitButton = form.querySelector('button[type="submit"]');
   submitButton.disabled = true;
-  showStatus("Guardando cambios…");
+  Artfolio.showStatus(status, "Guardando cambios…", "");
 
   const payload = {
     name: document.getElementById("edit-name").value.trim(),
@@ -107,19 +86,20 @@ form.addEventListener("submit", async (event) => {
   };
 
   try {
-    const response = await fetch(`${apiBaseUrl}/users/me`, {
+    const result = await Artfolio.request("/users/me", {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify(payload)
+      body: payload
     });
-    const result = await readApiResponse(response, "No se pudo guardar el perfil.");
-    showStatus("Perfil actualizado.");
+    Artfolio.setStoredUser(result.user);
+    Artfolio.showStatus(status, "Perfil actualizado.", "success");
     updateAvatar(result.user.name, result.user.avatarUrl);
   } catch (error) {
-    showStatus(error instanceof Error ? error.message : "No se pudo guardar el perfil.", true);
+    if (handleSessionError(error)) return;
+    Artfolio.showStatus(
+      status,
+      error instanceof Error ? error.message : "No se pudo guardar el perfil.",
+      "error"
+    );
   } finally {
     submitButton.disabled = false;
   }
@@ -132,23 +112,30 @@ async function uploadProfileImage(input, formField, endpoint, responseField, lab
   const formData = new FormData();
   formData.append(formField, file);
   input.disabled = true;
-  showStatus(`Subiendo ${label}…`);
+  Artfolio.showStatus(status, `Subiendo ${label}…`, "");
 
   try {
-    const response = await fetch(`${apiBaseUrl}${endpoint}`, {
+    const result = await Artfolio.request(endpoint, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
       body: formData
     });
-    const result = await readApiResponse(response, `No se pudo subir ${label}.`);
     const imageUrl = result[responseField];
     if (typeof imageUrl !== "string" || !imageUrl) {
       throw new Error(`El servidor no devolvió la URL de ${label}.`);
     }
     onUploaded(imageUrl);
-    showStatus(formField === "avatar" ? "Foto de perfil actualizada." : "Banner actualizado.");
+    Artfolio.showStatus(
+      status,
+      formField === "avatar" ? "Foto de perfil actualizada." : "Banner actualizado.",
+      "success"
+    );
   } catch (error) {
-    showStatus(error instanceof Error ? error.message : `No se pudo subir ${label}.`, true);
+    if (handleSessionError(error)) return;
+    Artfolio.showStatus(
+      status,
+      error instanceof Error ? error.message : `No se pudo subir ${label}.`,
+      "error"
+    );
   } finally {
     input.value = "";
     input.disabled = false;

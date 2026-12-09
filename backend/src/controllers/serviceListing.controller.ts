@@ -1,44 +1,30 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import { ServiceListingModel } from '../models/ServiceListing';
+import { toServiceDto } from '../utils/serializers';
 import { validateServiceListingInput } from '../utils/serviceListingValidation';
 
 export const listPublicServices = async (_req: Request, res: Response) => {
-  try {
-    const services = await ServiceListingModel.find({ active: true })
-      .sort({ displayOrder: 1, title: 1 })
-      .select('-__v')
-      .lean();
-    return res.status(200).json({ services });
-  } catch (error) {
-    console.error('Error al consultar los servicios:', error);
-    return res.status(500).json({ error: 'No se pudieron cargar los servicios.' });
-  }
+  const services = await ServiceListingModel.find({ active: true })
+    .sort({ displayOrder: 1, title: 1 })
+    .select('-__v')
+    .lean();
+  return res.status(200).json({ services: services.map(toServiceDto) });
 };
 
 export const getPublicService = async (req: Request, res: Response) => {
   const slug = typeof req.params.slug === 'string' ? req.params.slug.trim().toLowerCase() : '';
-  try {
-    const service = await ServiceListingModel.findOne({ slug, active: true }).select('-__v').lean();
-    if (!service) return res.status(404).json({ error: 'No se encontró el servicio solicitado.' });
-    return res.status(200).json({ service });
-  } catch (error) {
-    console.error('Error al consultar el servicio:', error);
-    return res.status(500).json({ error: 'No se pudo cargar el servicio.' });
-  }
+  const service = await ServiceListingModel.findOne({ slug, active: true }).select('-__v').lean();
+  if (!service) return res.status(404).json({ error: 'No se encontró el servicio solicitado.' });
+  return res.status(200).json({ service: toServiceDto(service) });
 };
 
 export const listManageableServices = async (_req: Request, res: Response) => {
-  try {
-    const services = await ServiceListingModel.find()
-      .sort({ displayOrder: 1, title: 1 })
-      .select('-__v')
-      .lean();
-    return res.status(200).json({ services });
-  } catch (error) {
-    console.error('Error al consultar los servicios editables:', error);
-    return res.status(500).json({ error: 'No se pudieron cargar los servicios editables.' });
-  }
+  const services = await ServiceListingModel.find()
+    .sort({ displayOrder: 1, title: 1 })
+    .select('-__v')
+    .lean();
+  return res.status(200).json({ services: services.map(toServiceDto) });
 };
 
 export const createService = async (req: Request, res: Response) => {
@@ -47,13 +33,12 @@ export const createService = async (req: Request, res: Response) => {
 
   try {
     const service = await ServiceListingModel.create(validation.value);
-    return res.status(201).json({ mensaje: 'Servicio creado.', service });
+    return res.status(201).json({ message: 'Servicio creado.', service: toServiceDto(service.toObject()) });
   } catch (error) {
     if (isDuplicateKeyError(error)) {
       return res.status(409).json({ error: 'Ya existe un servicio con ese identificador.' });
     }
-    console.error('Error al crear el servicio:', error);
-    return res.status(500).json({ error: 'No se pudo guardar el servicio.' });
+    throw error;
   }
 };
 
@@ -68,14 +53,16 @@ export const updateService = async (req: Request, res: Response) => {
 
   try {
     const service = await ServiceListingModel.findByIdAndUpdate(serviceId, validation.value, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true
     }).select('-__v');
     if (!service) return res.status(404).json({ error: 'No se encontró el servicio.' });
-    return res.status(200).json({ mensaje: 'Servicio actualizado.', service });
+    return res.status(200).json({ message: 'Servicio actualizado.', service: toServiceDto(service.toObject()) });
   } catch (error) {
-    console.error('Error al actualizar el servicio:', error);
-    return res.status(500).json({ error: 'No se pudo actualizar el servicio.' });
+    if (isDuplicateKeyError(error)) {
+      return res.status(409).json({ error: 'Ya existe un servicio con ese identificador.' });
+    }
+    throw error;
   }
 };
 

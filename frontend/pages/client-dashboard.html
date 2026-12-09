@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Consulta tus solicitudes y el progreso de tus comisiones.">
   <title>Mis comisiones - Artfolio Studio</title>
-  <link rel="stylesheet" href="../css/client-dashboard.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/theme.js"></script>
 </head>
-<body>
+<body data-base="../">
   <header class="dashboard-header">
     <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
-    <nav aria-label="Navegación de cliente">
-      <a href="../index.html">Ver perfil del artista</a>
-      <button id="logout-button" class="logout-button" type="button">Cerrar sesión</button>
+    <nav class="dashboard-nav" aria-label="Navegación de cliente">
+      <a href="../index.html">Perfil del artista</a>
     </nav>
+    <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main class="dashboard">
@@ -92,6 +93,8 @@
   </main>
 
   <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/session-ui.js"></script>
   <script src="../js/client-dashboard.js"></script>
 </body>
 </html>

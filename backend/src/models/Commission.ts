@@ -14,7 +14,6 @@ export interface ICommission extends Document {
   packageIncluded?: string;
   packageDeliveryDays?: number;
   packageTier: number;
-  licenses: ('commercial' | 'merchandising')[];
   title: string;
   description: string;
   budget: number;
@@ -37,7 +36,6 @@ const commissionSchema = new Schema<ICommission>({
   packageIncluded: { type: String, trim: true, maxlength: 500 },
   packageDeliveryDays: { type: Number, min: 1, max: 365 },
   packageTier: { type: Number, min: 0, max: 4, required: true },
-  licenses: { type: [String], enum: ['commercial', 'merchandising'], default: [] },
   title: { type: String, required: true },
   description: { type: String, required: true },
   budget: { type: Number, required: true, min: 0 },

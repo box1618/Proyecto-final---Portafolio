@@ -1,13 +1,8 @@
 //archivo de configuración de la conexión a la base de datos, establece la conexión con MongoDB usando Mongoose
 import mongoose from 'mongoose';
+import { getMongoUri } from './env';
 
 export const connectDB = async () => {
-  const URI = process.env.MONGO_URI;
-
-  if (!URI) {
-    throw new Error('La variable de entorno MONGO_URI no está definida');
-  }
-
-  const conn = await mongoose.connect(URI);
+  const conn = await mongoose.connect(getMongoUri());
   console.log(`MongoDB conectado: ${conn.connection.host}`);
 };

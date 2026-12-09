@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Revisa las solicitudes de comisión y actualiza su estado.">
+  <title>Solicitudes de comisión - Artfolio Studio</title>
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/manage-commissions.css">
+  <script src="../js/theme.js"></script>
+</head>
+<body data-base="../">
+  <header class="dashboard-header">
+    <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
+    <nav class="dashboard-nav" aria-label="Navegación de artista">
+      <a class="active" href="manage-commissions.html" aria-current="page">Solicitudes</a>
+      <a href="manage-services.html">Servicios</a>
+      <a href="edit-profile.html">Editar perfil</a>
+      <a href="../index.html">Perfil público</a>
+    </nav>
+    <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
+  </header>
+
+  <main class="dashboard">
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">PANEL DE ARTISTA</p>
+        <h1>Solicitudes de comisión</h1>
+        <p class="muted">Revisa los briefs recibidos y actualiza el estado de cada solicitud.</p>
+      </div>
+      <div class="welcome-actions">
+        <a class="new-request" href="edit-profile.html">Editar perfil</a>
+        <a class="new-request" href="manage-services.html">Gestionar servicios</a>
+        <a class="new-request" href="../index.html">Ver perfil público</a>
+      </div>
+    </section>
+
+    <section class="summary" aria-label="Resumen de solicitudes">
+      <article class="summary-card">
+        <span class="summary-icon" aria-hidden="true">▤</span>
+        <div><p>Total de solicitudes</p><strong id="total-count">0</strong></div>
+      </article>
+      <article class="summary-card">
+        <span class="summary-icon active-icon" aria-hidden="true">◷</span>
+        <div><p>En progreso</p><strong id="active-count">0</strong></div>
+      </article>
+      <article class="summary-card">
+        <span class="summary-icon complete-icon" aria-hidden="true">✓</span>
+        <div><p>Completadas</p><strong id="completed-count">0</strong></div>
+      </article>
+    </section>
+
+    <section class="orders-section" aria-labelledby="commissions-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">SEGUIMIENTO</p>
+          <h2 id="commissions-title">Todas las solicitudes</h2>
+        </div>
+        <div class="order-filters" role="group" aria-label="Filtrar solicitudes">
+          <button type="button" class="filter-button selected" data-filter="all" aria-pressed="true">Todas</button>
+          <button type="button" class="filter-button" data-filter="pending" aria-pressed="false">Pendientes</button>
+          <button type="button" class="filter-button" data-filter="active" aria-pressed="false">En progreso</button>
+          <button type="button" class="filter-button" data-filter="completed" aria-pressed="false">Completadas</button>
+          <button type="button" class="filter-button" data-filter="rejected" aria-pressed="false">Rechazadas</button>
+        </div>
+      </div>
+      <p id="commissions-status" class="dashboard-status" role="status">Cargando solicitudes...</p>
+      <div id="commissions-list" class="orders-list" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/session-ui.js"></script>
+  <script src="../js/manage-commissions.js"></script>
+</body>
+</html>
