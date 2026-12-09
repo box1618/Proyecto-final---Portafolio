@@ -44,6 +44,16 @@ export function getAllowOrigin(): string | undefined {
   return process.env.ALLOW_ORIGIN?.trim() || undefined;
 }
 
+export function getTrustedProxyHops(): number {
+  const configured = process.env.TRUST_PROXY_HOPS?.trim();
+  if (!configured) return 0;
+  const hops = Number(configured);
+  if (!/^\d+$/.test(configured) || !Number.isSafeInteger(hops)) {
+    throw new Error('TRUST_PROXY_HOPS debe ser un número entero no negativo.');
+  }
+  return hops;
+}
+
 export function getBcryptSaltRounds(): number {
   const rounds = Number(process.env.BCRYPT_SALT_ROUNDS || 10);
   return Number.isInteger(rounds) && rounds >= 10 && rounds <= 15 ? rounds : 10;
@@ -61,6 +71,22 @@ export function getCloudinaryConfig(): CloudinaryConfig | null {
   const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
   if (!cloudName || !apiKey || !apiSecret) return null;
   return { cloudName, apiKey, apiSecret };
+}
+
+export function getPasswordResetConfig() {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.PASSWORD_RESET_FROM?.trim();
+  const publicUrl = process.env.PUBLIC_FRONTEND_URL?.trim();
+  if (!apiKey || !from || !publicUrl || !URL.canParse(publicUrl)) return null;
+
+  const frontendUrl = new URL(publicUrl);
+  const localHttp = frontendUrl.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(frontendUrl.hostname) &&
+    process.env.NODE_ENV !== 'production';
+  if (frontendUrl.protocol !== 'https:' && !localHttp) return null;
+  if (frontendUrl.username || frontendUrl.password || frontendUrl.search || frontendUrl.hash) return null;
+  if (!frontendUrl.pathname.endsWith('/')) frontendUrl.pathname += '/';
+  return { apiKey, from, frontendUrl };
 }
 
 /** Fails fast at startup when a required value is missing or invalid. */

@@ -71,18 +71,6 @@ function wirePasswordStrength() {
   update();
 }
 
-function wireForgotPassword() {
-  const forgot = document.querySelector("#forgot-password");
-  if (!forgot) return;
-  forgot.addEventListener("click", () => {
-    Artfolio.showStatus(
-      authStatus,
-      "La recuperación automática aún no está activa. Escribe a hola@artfolio.studio desde tu correo registrado y restablecemos tu acceso.",
-      ""
-    );
-  });
-}
-
 if (Artfolio.consumeSessionExpired()) {
   Artfolio.showStatus(authStatus, "Tu sesión expiró. Inicia sesión de nuevo para continuar.", "error");
 } else if (authForm.dataset.authForm === "login" && authParams.get("registered") === "1") {
@@ -91,7 +79,6 @@ if (Artfolio.consumeSessionExpired()) {
 
 wirePasswordToggles();
 wirePasswordStrength();
-wireForgotPassword();
 
 if (Artfolio.getToken()) {
   Artfolio.request("/users/me")
@@ -119,6 +106,10 @@ authForm.addEventListener("submit", async (event) => {
   const mode = authForm.dataset.authForm;
   const email = authForm.querySelector("#email").value.trim();
   const password = authForm.querySelector("#password").value;
+  if (new TextEncoder().encode(password).length > 72) {
+    Artfolio.showStatus(authStatus, "La contraseña no puede superar 72 bytes. Si usabas una más larga, restablécela.");
+    return;
+  }
   const payload = { email, password };
 
   if (mode === "register") {

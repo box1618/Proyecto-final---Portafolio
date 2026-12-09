@@ -1,6 +1,7 @@
 import { connectDB } from '../conf/dbConnection';
 import { loadEnv } from '../conf/env';
 import { ServiceListingModel } from '../models/ServiceListing';
+import { UserModel } from '../models/User';
 
 loadEnv();
 
@@ -62,12 +63,16 @@ const initialServices = [
 ];
 
 async function seedInitialServices(): Promise<void> {
+  const email = process.argv[2]?.trim().toLowerCase();
+  if (!email) throw new Error('Indica el correo del dueño: npm run seed:services -- correo@ejemplo.com');
   await connectDB();
+  const artist = await UserModel.findOne({ email, role: { $in: ['artist', 'admin'] } }).select('_id');
+  if (!artist) throw new Error('No se encontró una cuenta de artista o administrador con ese correo.');
   let insertedCount = 0;
   for (const service of initialServices) {
     const result = await ServiceListingModel.updateOne(
       { slug: service.slug },
-      { $setOnInsert: service },
+      { $setOnInsert: { ...service, artistId: artist._id } },
       { upsert: true }
     );
     if (result.upsertedCount) insertedCount += 1;

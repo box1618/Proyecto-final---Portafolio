@@ -2,7 +2,8 @@ import type { Request, Response } from 'express';
 import { v2 as cloudinary } from 'cloudinary';
 import { getCloudinaryConfig } from '../conf/env';
 import { HttpError } from '../utils/httpError';
-import { REFERENCE_IMAGE_FOLDER } from '../utils/referenceImages';
+import { discardPrivateImage, uploadPrivateImage } from '../utils/privateCommissionMedia';
+import { referenceReceipt } from '../utils/referenceImages';
 
 function uploadImage(buffer: Buffer, folder: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -57,4 +58,22 @@ function uploadImagesTo(folder: string) {
 export const uploadServiceImages = uploadImagesTo('artfolio/services');
 
 /** Imágenes de referencia que el cliente adjunta a su solicitud. */
-export const uploadReferenceImages = uploadImagesTo(REFERENCE_IMAGE_FOLDER);
+export const uploadReferenceImages = async (req: Request, res: Response) => {
+  if (!getCloudinaryConfig()) {
+    return res.status(503).json({ error: 'Las imágenes de referencia requieren configurar Cloudinary.' });
+  }
+  const files = req.files;
+  if (!Array.isArray(files) || !files.length) {
+    return res.status(400).json({ error: 'Selecciona al menos una imagen.' });
+  }
+
+  const results = await Promise.allSettled(
+    files.map((file) => uploadPrivateImage(file.buffer, 'references', res.locals.userId))
+  );
+  const images = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+  if (images.length !== files.length) {
+    await Promise.all(images.map(discardPrivateImage));
+    throw new HttpError(502, 'No se pudieron subir las imágenes de referencia.');
+  }
+  return res.status(201).json({ images: images.map(referenceReceipt) });
+};

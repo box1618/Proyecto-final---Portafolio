@@ -4,7 +4,7 @@ import type { HydratedDocument } from 'mongoose';
 import { getBcryptSaltRounds } from '../conf/env';
 import { UserModel, type IPortfolioWork, type IUser } from '../models/User';
 import { createAuthToken } from '../utils/auth.util';
-import { isValidEmail, parseAdultBirthDate, PASSWORD_PATTERN } from '../utils/authValidation';
+import { isValidEmail, isValidNewPassword, parseAdultBirthDate, PASSWORD_REQUIREMENTS } from '../utils/authValidation';
 import { findStudioArtist } from '../utils/studioArtist';
 
 const publicUser = (user: { id: string; name: string; email: string; role: string }) => ({
@@ -188,10 +188,8 @@ export const registerUser = async (req: Request, res: Response) => {
   if (!isValidEmail(email)) {
     return res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
   }
-  if (!PASSWORD_PATTERN.test(password)) {
-    return res.status(400).json({
-      error: 'La contraseña debe tener entre 8 y 128 caracteres, una mayúscula, una minúscula y un número.'
-    });
+  if (!isValidNewPassword(password)) {
+    return res.status(400).json({ error: PASSWORD_REQUIREMENTS });
   }
   if (password !== repeatPassword) {
     return res.status(400).json({ error: 'Las contraseñas no coinciden.' });
@@ -239,11 +237,11 @@ export const loginUser = async (req: Request, res: Response) => {
   const data = body as Record<string, unknown>;
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
   const password = typeof data.password === 'string' ? data.password : '';
-  if (!isValidEmail(email) || !password) {
+  if (!isValidEmail(email) || !password || Buffer.byteLength(password, 'utf8') > 72) {
     return res.status(400).json({ error: 'Ingresa un correo y contraseña válidos.' });
   }
 
-  const user = await UserModel.findOne({ email }).select('+passwordHash');
+  const user = await UserModel.findOne({ email }).select('+passwordHash +sessionVersion');
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
   }
@@ -251,7 +249,7 @@ export const loginUser = async (req: Request, res: Response) => {
   return res.status(200).json({
     message: 'Inicio de sesión exitoso.',
     user: publicUser(user),
-    token: createAuthToken(user.id)
+    token: createAuthToken(user.id, user.sessionVersion)
   });
 };
 

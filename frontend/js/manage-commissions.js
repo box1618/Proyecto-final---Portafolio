@@ -4,8 +4,6 @@ const filterButtons = document.querySelectorAll("[data-filter]");
 let commissions = [];
 let currentFilter = "all";
 
-const STATUS_OPTIONS = ["pending", "accepted", "in_progress", "completed", "rejected"];
-
 function updateSummary() {
   document.querySelector("#total-count").textContent = String(commissions.length);
   document.querySelector("#active-count").textContent = String(
@@ -25,6 +23,8 @@ function matchesFilter(commission) {
 }
 
 function createStatusControls(commission) {
+  const available = commission.availableStatuses ?? [];
+  if (!available.length) return document.createDocumentFragment();
   const wrapper = document.createElement("div");
   wrapper.className = "commission-actions";
 
@@ -33,7 +33,7 @@ function createStatusControls(commission) {
   const select = document.createElement("select");
   select.className = "status-select";
   select.setAttribute("aria-label", `Estado de ${commission.title}`);
-  STATUS_OPTIONS.forEach((status) => {
+  [commission.status, ...available].forEach((status) => {
     const option = document.createElement("option");
     option.value = status;
     option.textContent = Artfolio.statusLabel(status);
@@ -64,10 +64,7 @@ function createStatusControls(commission) {
         `/commissions/${encodeURIComponent(commission.id)}/status`,
         { method: "PATCH", body: { status: select.value } }
       );
-      commission.status = result.commission.status;
-      commission.completedAt = result.commission.completedAt;
-      commission.referenceImages = result.commission.referenceImages || [];
-      commission.referencesLocked = result.commission.referencesLocked;
+      Object.assign(commission, result.commission);
       updateSummary();
       renderCommissions();
       Artfolio.showStatus(commissionsStatus, "Estado actualizado.", "success");
@@ -95,7 +92,7 @@ function createStatusControls(commission) {
 }
 
 function canDeliver(commission) {
-  return !["pending", "rejected"].includes(commission.status);
+  return ["accepted", "in_progress"].includes(commission.status);
 }
 
 function createDeliveryBlock(commission) {
@@ -136,10 +133,12 @@ function createDeliveryBlock(commission) {
   }
 
   if (!canDeliver(commission)) {
-    const hint = document.createElement("p");
-    hint.className = "delivery-hint";
-    hint.textContent = "Acepta la solicitud para enviar el trabajo al cliente.";
-    block.append(hint);
+    if (commission.status === "pending") {
+      const hint = document.createElement("p");
+      hint.className = "delivery-hint";
+      hint.textContent = "Acepta la solicitud para enviar el trabajo al cliente.";
+      block.append(hint);
+    }
     return block;
   }
 
@@ -199,7 +198,7 @@ function createDeliveryBlock(commission) {
         `/commissions/${encodeURIComponent(commission.id)}/delivery`,
         { method: "POST", body: formData }
       );
-      commission.delivery = result.commission.delivery;
+      Object.assign(commission, result.commission);
       renderCommissions();
       Artfolio.showStatus(commissionsStatus, "Trabajo enviado al cliente.", "success");
     } catch (error) {
@@ -256,16 +255,20 @@ function createReferences(commission) {
   title.append(document.createTextNode(`Referencias del cliente (${count})`));
   heading.append(title);
 
-  if (count > 1) {
+  const downloads = commission.referenceDownloads ?? commission.referenceImages.map(downloadUrl);
+  if (!downloads.length) {
+    heading.append(document.createTextNode(" · Las imágenes no están disponibles en este momento."));
+  }
+  if (downloads.length > 1) {
     const all = document.createElement("button");
     all.type = "button";
     all.className = "references-download-all";
     all.innerHTML = icon("download");
     all.append(document.createTextNode("Descargar todas"));
     all.addEventListener("click", async () => {
-      for (const url of commission.referenceImages) {
+      for (const url of downloads) {
         const link = document.createElement("a");
-        link.href = downloadUrl(url);
+        link.href = url;
         link.download = "";
         document.body.append(link);
         link.click();
@@ -294,7 +297,7 @@ function createReferences(commission) {
 
     const download = document.createElement("a");
     download.className = "reference-download";
-    download.href = downloadUrl(url);
+    download.href = downloads[index];
     download.download = "";
     download.title = "Descargar";
     download.setAttribute("aria-label", `Descargar referencia ${index + 1}`);

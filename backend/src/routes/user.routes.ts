@@ -6,6 +6,7 @@ import multer from 'multer';
 import { registerUser, loginUser, getMyProfile, getPublicProfile, getStudioArtistProfile, listArtists, updateMyProfile } from '../controllers/user.controller';
 import { updateMyAvatar, updateMyBanner } from '../controllers/profileAvatar.controller';
 import { addPortfolioWork, deletePortfolioWork } from '../controllers/portfolio.controller';
+import { requestPasswordReset, resetPassword } from '../controllers/passwordReset.controller';
 import { requireAuth, requireRole } from '../middleware/auth.middleware';
 import { MAX_IMAGE_BYTES } from '../utils/imageUpload';
 
@@ -13,6 +14,12 @@ const router = Router();
 const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+const passwordResetRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 8,
   standardHeaders: true,
   legacyHeaders: false
 });
@@ -45,6 +52,8 @@ function handleProfileImageUpload(fieldName: 'avatar' | 'banner' | 'image'): Req
 
 router.post('/register', authRateLimit, registerUser);
 router.post('/login', authRateLimit, loginUser);
+router.post('/password-reset/request', passwordResetRateLimit, requestPasswordReset);
+router.post('/password-reset', passwordResetRateLimit, resetPassword);
 router.get('/me', requireAuth, getMyProfile);
 router.patch('/me', requireAuth, updateMyProfile);
 router.post('/me/avatar', requireAuth, requireRole('client', 'artist', 'admin'), handleProfileImageUpload('avatar'), updateMyAvatar);

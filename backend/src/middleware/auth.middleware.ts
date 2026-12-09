@@ -1,20 +1,21 @@
 import type { RequestHandler } from 'express';
 import { UserModel } from '../models/User';
-import { verifyAuthToken } from '../utils/auth.util';
+import { Types } from 'mongoose';
+import { verifyAuthSession } from '../utils/auth.util';
 
 export const requireAuth: RequestHandler = async (req, res, next) => {
   const authorization = req.get('authorization');
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
-  const userId = token ? verifyAuthToken(token) : null;
+  const session = token ? verifyAuthSession(token) : null;
 
-  if (!userId) {
+  if (!session || !Types.ObjectId.isValid(session.userId)) {
     res.status(401).json({ error: 'Debes iniciar sesión para realizar esta acción.' });
     return;
   }
 
-  const user = await UserModel.findById(userId).select('_id role');
-  if (!user) {
-    res.status(401).json({ error: 'La cuenta asociada a esta sesión ya no existe.' });
+  const user = await UserModel.findById(session.userId).select('_id role +sessionVersion');
+  if (!user || (user.sessionVersion ?? 0) !== session.sessionVersion) {
+    res.status(401).json({ error: 'La sesión ya no es válida. Inicia sesión nuevamente.' });
     return;
   }
 

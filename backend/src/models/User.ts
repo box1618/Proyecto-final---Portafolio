@@ -16,6 +16,9 @@ export interface IUser extends Document {
   email: string;
   role: 'client' | 'artist' | 'admin';
   passwordHash: string;
+  sessionVersion: number;
+  passwordResetHash?: string;
+  passwordResetExpiresAt?: Date;
   birthDate?: Date;
   handle?: string;
   avatarUrl?: string;
@@ -43,6 +46,9 @@ const userSchema = new Schema<IUser>({
   role: { type: String, enum: ['client', 'artist', 'admin'], default: 'client' },
   // select: false evita que el hash se lea por accidente; el login lo pide explícitamente.
   passwordHash: { type: String, required: true, select: false },
+  sessionVersion: { type: Number, default: 0, select: false },
+  passwordResetHash: { type: String, select: false, index: { sparse: true } },
+  passwordResetExpiresAt: { type: Date, select: false },
   birthDate: { type: Date },
   handle: { type: String, trim: true, maxlength: 30 },
   avatarUrl: { type: String, trim: true, maxlength: 500 },

@@ -496,7 +496,7 @@ test("commission status updates validate input and ownership", async () => {
   await commissionController.updateCommissionStatus({ body: { status: "pending" }, params: { id: "not-an-id" } }, response);
   assert.equal(response.statusCode, 400);
 
-  const restore = stubStatic(CommissionModel, "findOneAndUpdate", () => ({ select: async () => null }));
+  const restore = stubStatic(CommissionModel, "findOne", async () => null);
   try {
     response = createResponse();
     response.locals = { userId: objectId(), userRole: "artist" };
@@ -661,24 +661,19 @@ test("service image controller handles configuration, empty files and Cloudinary
   }
 });
 
-test("reference images must come from the references folder of our Cloudinary account", async () => {
-  const { parseReferenceImages, MAX_REFERENCE_IMAGES } = require("../dist/utils/referenceImages");
-  const valid = "https://res.cloudinary.com/unit-cloud/image/upload/v1/artfolio/references/a.png";
-  await withEnv({
-    CLOUDINARY_CLOUD_NAME: "unit-cloud",
-    CLOUDINARY_API_KEY: "key",
-    CLOUDINARY_API_SECRET: "secret"
-  }, () => {
-    assert.deepEqual(parseReferenceImages(undefined), { value: [] });
-    assert.deepEqual(parseReferenceImages([valid, valid]), { value: [valid] });
-    assert.ok("error" in parseReferenceImages("not-an-array"));
-    assert.ok("error" in parseReferenceImages(["https://evil.example/a.png"]));
-    assert.ok("error" in parseReferenceImages(["https://res.cloudinary.com/other/image/upload/artfolio/references/a.png"]));
-    assert.ok("error" in parseReferenceImages(["https://res.cloudinary.com/unit-cloud/image/upload/artfolio/services/a.png"]));
-    assert.match(parseReferenceImages(Array(MAX_REFERENCE_IMAGES + 1).fill(valid)).error, /máximo 10/);
-  });
-  await withEnv({ CLOUDINARY_CLOUD_NAME: undefined }, () => {
-    assert.ok("error" in parseReferenceImages([valid]));
+test("references require a signed receipt issued to the client", async () => {
+  const { parseReferenceImages, referenceReceipt, MAX_REFERENCE_IMAGES } = require("../dist/utils/referenceImages");
+  const client = objectId();
+  const asset = `artfolio/references/${client}/facd7ecb-f209-4daf-b3ac-ba7fe41c0685.png`;
+  await withEnv({ JWT_SECRET: "unit-test-secret-with-32-characters" }, () => {
+    const valid = referenceReceipt(asset);
+    assert.deepEqual(parseReferenceImages(undefined, client), { value: [] });
+    assert.deepEqual(parseReferenceImages([valid, valid], client), { value: [asset] });
+    assert.ok("error" in parseReferenceImages([valid], objectId()));
+    assert.ok("error" in parseReferenceImages([valid.replace(".png:", ".jpg:")], client));
+    assert.ok("error" in parseReferenceImages("not-an-array", client));
+    assert.ok("error" in parseReferenceImages(["https://evil.example/a.png"], client));
+    assert.match(parseReferenceImages(Array(MAX_REFERENCE_IMAGES + 1).fill(valid), client).error, /máximo 10/);
   });
 
   const response = createResponse();

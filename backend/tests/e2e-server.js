@@ -19,8 +19,9 @@ const { ServiceListingModel } = require("../dist/models/ServiceListing");
 const { CommissionModel } = require("../dist/models/Commission");
 const serverClosers = [];
 
-cloudinary.uploader.upload_stream = ({ folder }, callback) => ({
+cloudinary.uploader.upload_stream = ({ folder, public_id, type }, callback) => ({
   end: () => callback(null, {
+    ...(type === "authenticated" ? { public_id, format: "png", type } : {}),
     secure_url: folder === "artfolio/portfolio"
       ? `http://localhost:${frontendPort}/images/portfolio/ola-kanagawa.jpg`
       : "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivery.png"

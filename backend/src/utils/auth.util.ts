@@ -1,11 +1,11 @@
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../conf/env';
 
-export function createAuthToken(userId: string): string {
-  return jwt.sign({}, getJwtSecret(), { subject: userId, expiresIn: '7d' });
+export function createAuthToken(userId: string, sessionVersion = 0): string {
+  return jwt.sign({ sessionVersion }, getJwtSecret(), { subject: userId, expiresIn: '7d' });
 }
 
-export function verifyAuthToken(token: string): string | null {
+export function verifyAuthSession(token: string): { userId: string; sessionVersion: number } | null {
   let secret: string;
   try {
     secret = getJwtSecret();
@@ -16,8 +16,15 @@ export function verifyAuthToken(token: string): string | null {
 
   try {
     const payload = jwt.verify(token, secret);
-    return typeof payload === 'string' ? null : payload.sub || null;
+    if (typeof payload === 'string' || !payload.sub) return null;
+    const sessionVersion = payload.sessionVersion ?? 0;
+    if (!Number.isSafeInteger(sessionVersion) || sessionVersion < 0) return null;
+    return { userId: payload.sub, sessionVersion };
   } catch {
     return null;
   }
+}
+
+export function verifyAuthToken(token: string): string | null {
+  return verifyAuthSession(token)?.userId ?? null;
 }

@@ -69,7 +69,7 @@ test("a signed-in client lands on the artists home and opens an artist page", as
   await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
 });
 
-test("login reveals the password and explains account recovery", async ({ page }) => {
+test("login reveals the password and opens account recovery", async ({ page }) => {
   await page.goto("/pages/login.html");
   await page.locator("#password").fill("Example-pass1");
 
@@ -77,8 +77,9 @@ test("login reveals the password and explains account recovery", async ({ page }
   await expect(page.locator("#password")).toHaveAttribute("type", "text");
   await expect(page.getByRole("button", { name: "Ocultar contraseña" })).toBeVisible();
 
-  await page.getByRole("button", { name: "¿Olvidaste tu contraseña?" }).click();
-  await expect(page.locator("#auth-status")).toContainText("hola@artfolio.studio");
+  await page.getByRole("link", { name: "¿Olvidaste tu contraseña?" }).click();
+  await expect(page).toHaveURL(/reset-password\.html$/);
+  await expect(page.getByRole("button", { name: "Enviar enlace de recuperación" })).toBeVisible();
 });
 
 test("a remembered session survives reload and logout updates the other tabs", async ({ page, context }) => {
@@ -269,6 +270,9 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
 });
 
 test("artist reviews a commission and updates its status", async ({ page }) => {
+  await page.route("https://api.cloudinary.com/**/image/download?**", (route) => route.fulfill({
+    path: path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg")
+  }));
   await page.goto("/pages/login.html");
   await page.locator("#email").fill("e2e-artist@example.test");
   await page.locator("#password").fill("e2e-artist-password");
@@ -297,8 +301,13 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
   await expect(card).toContainText("Aquí tienes la ilustración final.");
   await expect(card.locator(".delivery-media img")).toHaveAttribute(
     "src",
-    "https://res.cloudinary.com/example/image/upload/artfolio/deliveries/e2e-delivery.png"
+    /^https:\/\/api\.cloudinary\.com\/v1_1\/e2e-cloud\/image\/download\?.*type=authenticated/
   );
+  await expect.poll(() => card.locator(".delivery-media img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  await card.locator(".status-select").selectOption("completed");
+  await card.getByRole("button", { name: "Guardar estado" }).click();
+  await expect(card).toContainText("Completada");
+  await expect(card.locator(".delivery-form")).toHaveCount(0);
 });
 
 test("a new artist registers and lands signed in on the artist panel", async ({ page }) => {

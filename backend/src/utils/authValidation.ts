@@ -1,5 +1,9 @@
-// 8-128 caracteres con al menos una minúscula, una mayúscula y un número.
 export const PASSWORD_PATTERN = /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,128}$/;
+export const PASSWORD_REQUIREMENTS = 'La contraseña debe tener al menos 8 caracteres, máximo 72 bytes, una mayúscula, una minúscula y un número.';
+
+export function isValidNewPassword(password: string): boolean {
+  return Buffer.byteLength(password, 'utf8') <= 72 && PASSWORD_PATTERN.test(password);
+}
 
 export function isValidEmail(email: string): boolean {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
