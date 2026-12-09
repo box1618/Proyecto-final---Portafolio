@@ -172,6 +172,16 @@
 
 .artist-name:hover { color: var(--accent); }
 
+.artist-portfolio-link {
+  position: relative;
+  z-index: 2;
+  margin-top: 10px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .artist-handle,
 .artist-title {
   color: var(--muted);

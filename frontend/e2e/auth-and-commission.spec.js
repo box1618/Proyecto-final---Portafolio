@@ -1,9 +1,14 @@
 const { expect, test } = require("@playwright/test");
+const path = require("node:path");
 
 test("edit controls are hidden for visitors", async ({ page }) => {
   await page.goto("/index.html");
+  await expect(page).toHaveURL(/pages\/home\.html$/);
+  await page.locator("#artist-grid").getByRole("link", { name: "E2E Artist", exact: true }).click();
+  await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
   await expect(page.locator("#manage-services-button")).toBeHidden();
   await expect(page.locator("#manage-requests-button")).toBeHidden();
+  await expect(page.locator("#manage-portfolio-button")).toBeHidden();
 });
 
 test("admin signs in to the artist panel instead of the client dashboard", async ({ page }) => {
@@ -87,7 +92,8 @@ test("a remembered session survives reload and logout updates the other tabs", a
   await expect(page.locator(".session-nav")).toContainText("Solicitudes recibidas");
 
   const storefront = await context.newPage();
-  await storefront.goto("/index.html");
+  await storefront.goto("/pages/home.html");
+  await storefront.locator("#artist-grid").getByRole("link", { name: "E2E Artist", exact: true }).click();
   await expect(storefront.locator(".session-nav")).toContainText("Solicitudes recibidas");
   await expect(storefront.locator("#manage-services-button")).toBeVisible();
 
@@ -126,11 +132,57 @@ test("artist can create a service that is published in the public catalog", asyn
   await page.getByRole("button", { name: "Guardar servicio" }).click();
   await expect(page.locator(".service-item").filter({hasText: "Servicio creado desde el panel" })).toBeVisible();
 
-  await page.goto("/index.html");
+  await page.getByRole("link", { name: "Perfil público", exact: true }).click();
   await expect(page.locator("#commission-list")).toContainText("Servicio creado desde el panel");
   await page.locator('a[href="pages/service.html?slug=e2e-new-service"]').click();
   await expect(page.locator("#service-title")).toHaveText("Servicio creado desde el panel");
   await expect(page.locator(".package-choice")).toContainText("$55.00 USD");
+});
+
+test("artist hangs a work in the public portfolio and can remove it", async ({ page }) => {
+  await page.goto("/pages/login.html");
+  await page.locator("#email").fill("e2e-artist@example.test");
+  await page.locator("#password").fill("e2e-artist-password");
+  await page.getByRole("button", { name: /Iniciar sesión en el portal/ }).click();
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+
+  await page.getByRole("link", { name: "Portafolio", exact: true }).click();
+  await expect(page).toHaveURL(/manage-portfolio\.html$/);
+  await expect(page.locator("#list-status")).toContainText("Todavía no hay obras");
+
+  await page.locator("#work-title").fill("Obra de la galería");
+  await page.locator("#work-category").fill("Personajes");
+  await page.locator("#work-year").fill("2026");
+  await page.locator("#work-medium").fill("Digital");
+  await page.locator("#work-image").setInputFiles(path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg"));
+  await expect(page.locator("#work-preview img")).toBeVisible();
+  await page.getByRole("button", { name: "Agregar al portafolio" }).click();
+
+  await expect(page.locator(".work-item").filter({ hasText: "Obra de la galería" })).toBeVisible();
+
+  const visitor = await page.context().browser().newPage();
+  await visitor.goto(new URL("home.html", page.url()).href);
+  await visitor.getByRole("link", { name: "Ver portafolio de E2E Second Artist" }).click();
+  await expect(visitor.locator("#portfolio-gallery")).toContainText("Retrato del segundo artista");
+  await expect(visitor.locator("#portfolio-gallery")).not.toContainText("Obra de la galería");
+
+  await visitor.getByRole("link", { name: "Artistas", exact: true }).click();
+  await visitor.getByRole("link", { name: "Ver portafolio de E2E Artist" }).click();
+  const piece = visitor.locator(".gallery-piece").filter({ hasText: "Obra de la galería" });
+  await expect(piece).toBeVisible();
+  await expect(piece.locator(".gallery-art")).toHaveAttribute("src", /ola-kanagawa\.jpg$/);
+  await expect.poll(() => piece.locator(".gallery-art").evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(piece.locator(".gallery-surround .gallery-ornament")).toHaveCount(4);
+  await expect(visitor.locator("#portfolio-gallery")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(visitor.locator("#portfolio-gallery")).toHaveCSS("background-image", "none");
+  await expect(visitor.locator("#portfolio-count")).toHaveText("1 obra");
+  await visitor.close();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator(".work-item").filter({ hasText: "Obra de la galería" })
+    .getByRole("button", { name: /Quitar/ })
+    .click();
+  await expect(page.locator("#list-status")).toContainText("Todavía no hay obras");
 });
 
 test("guest can open login from a service without filling the commission form", async ({ page }) => {
@@ -210,7 +262,8 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
   await expect(page.locator("#profile-handle")).toHaveValue("e2e-client");
   await expect(page.locator("#profile-bio")).toHaveValue("Perfil de cliente de prueba.");
 
-  await page.goto("/index.html");
+  await page.goto("/pages/home.html");
+  await page.locator("#artist-grid").getByRole("link", { name: "E2E Artist", exact: true }).click();
   await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
   await expect(page.locator("#profile-avatar img")).toHaveAttribute(
     "src",

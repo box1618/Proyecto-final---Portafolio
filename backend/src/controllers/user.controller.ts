@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import type { HydratedDocument } from 'mongoose';
 import { getBcryptSaltRounds } from '../conf/env';
-import { UserModel, type IUser } from '../models/User';
+import { UserModel, type IPortfolioWork, type IUser } from '../models/User';
 import { createAuthToken } from '../utils/auth.util';
 import { isValidEmail, parseAdultBirthDate, PASSWORD_PATTERN } from '../utils/authValidation';
 import { findStudioArtist } from '../utils/studioArtist';
@@ -13,6 +13,21 @@ const publicUser = (user: { id: string; name: string; email: string; role: strin
   email: user.email,
   role: user.role
 });
+
+export function toPortfolioDto(work: IPortfolioWork) {
+  return {
+    id: String(work._id),
+    title: work.title,
+    category: work.category,
+    description: work.description,
+    imageUrl: work.imageUrl,
+    year: work.year,
+    medium: work.medium,
+    createdAt: work.createdAt
+  };
+}
+
+type PortfolioDto = ReturnType<typeof toPortfolioDto>;
 
 const profileUser = (user: HydratedDocument<IUser>): {
   id: string;
@@ -25,6 +40,7 @@ const profileUser = (user: HydratedDocument<IUser>): {
   artistTitle?: string;
   bio?: string;
   responseTime?: string;
+  portfolio?: PortfolioDto[];
 } => {
   const profile = {
     id: user.id,
@@ -39,16 +55,14 @@ const profileUser = (user: HydratedDocument<IUser>): {
 
   return {
     ...profile,
-    handle: user.handle || 'artfoliostudio',
-    avatarUrl: user.avatarUrl,
     bannerUrl: user.bannerUrl,
-    artistTitle: user.artistTitle || 'Artista digital / concept artist',
-    bio: user.bio || 'Diseño mundos, personajes y escenas para historias que merecen ser recordadas.',
-    responseTime: user.responseTime || 'Respondo mensajes en 1-2 días hábiles'
+    artistTitle: user.artistTitle || 'Artista',
+    responseTime: user.responseTime,
+    portfolio: (user.portfolio ?? []).map(toPortfolioDto)
   };
 };
 
-function publicProfile(profile: NonNullable<Awaited<ReturnType<typeof profileUser>>>) {
+function publicProfile(profile: ReturnType<typeof profileUser>, includePortfolio = true) {
   return {
     id: profile.id,
     name: profile.name,
@@ -61,7 +75,8 @@ function publicProfile(profile: NonNullable<Awaited<ReturnType<typeof profileUse
           bannerUrl: profile.bannerUrl,
           artistTitle: profile.artistTitle,
           bio: profile.bio,
-          responseTime: profile.responseTime
+          responseTime: profile.responseTime,
+          ...(includePortfolio ? { portfolio: profile.portfolio ?? [] } : {})
         })
   };
 }
@@ -82,8 +97,9 @@ export const getStudioArtistProfile = async (_req: Request, res: Response) => {
 
 /** Lista pública de artistas (y administradores) para la página de inicio. */
 export const listArtists = async (_req: Request, res: Response) => {
-  const users = await UserModel.find({ role: { $in: ['artist', 'admin'] } }).sort({ role: -1, createdAt: 1, _id: 1 });
-  return res.status(200).json({ artists: users.map((user) => publicProfile(profileUser(user))) });
+  const users = await UserModel.find({ role: { $in: ['artist', 'admin'] } })
+    .select('-portfolio').sort({ role: -1, createdAt: 1, _id: 1 });
+  return res.status(200).json({ artists: users.map((user) => publicProfile(profileUser(user), false)) });
 };
 
 export const getPublicProfile = async (req: Request, res: Response) => {

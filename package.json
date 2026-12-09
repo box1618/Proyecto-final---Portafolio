@@ -8,6 +8,7 @@
     "frontend": "node frontend/server.js",
     "build": "tsc --project backend/tsconfig.json",
     "seed:services": "ts-node --project backend/tsconfig.json backend/src/scripts/seedServiceListings.ts",
+    "seed:portfolio": "ts-node --project backend/tsconfig.json backend/src/scripts/seedPortfolio.ts",
     "cleanup:client-profile-fields": "ts-node --project backend/tsconfig.json backend/src/scripts/cleanupClientProfileFields.ts",
     "test": "npm run build && node --test backend/tests/domain-validation.test.js backend/tests/unit-edge.test.js backend/tests/api.integration.test.js",
     "test:coverage": "npm run build && node --test --experimental-test-coverage backend/tests/domain-validation.test.js backend/tests/unit-edge.test.js backend/tests/api.integration.test.js",

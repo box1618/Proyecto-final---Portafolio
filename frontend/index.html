@@ -8,6 +8,11 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/theme.js"></script>
+  <script>
+    if (!new URLSearchParams(location.search).get("id")) {
+      location.replace(location.hash === "#commission-list" ? "pages/home.html#works" : "pages/home.html");
+    }
+  </script>
 </head>
 <body data-base="">
   <header class="navbar">
@@ -22,24 +27,24 @@
   </header>
 
   <main>
-    <section class="profile-cover" aria-label="Artfolio Studio, concept art y arte digital">
+    <section class="profile-cover" aria-label="Portada del artista">
       <img class="profile-banner-image" id="profile-banner-image" alt="" hidden>
-      <span class="cover-caption">CONCEPT ART · DIBUJO RENDERIZADO · ANIMACIÓN</span>
     </section>
 
     <section class="profile-shell" aria-label="Perfil de artista">
       <aside class="profile-card">
         <div class="profile-avatar" id="profile-avatar" aria-hidden="true">AR</div>
-        <h1><span id="profile-name">Alex Rivera</span> <span class="verified" aria-label="Perfil verificado">✓</span></h1>
-        <p class="handle" id="profile-handle">@artfoliostudio</p>
-        <p class="artist-type" id="profile-title">Artista digital / concept artist</p>
-        <p class="profile-bio" id="profile-bio">Diseño mundos, personajes y escenas para historias que merecen ser recordadas.</p>
+        <h1 id="profile-name" role="status">Cargando perfil…</h1>
+        <p class="handle" id="profile-handle" hidden></p>
+        <p class="artist-type" id="profile-title" hidden></p>
+        <p class="profile-bio" id="profile-bio" hidden></p>
         <div class="profile-actions">
           <a class="follow-button" href="pages/portfolio.html">Ver trabajos</a>
+          <a class="edit-profile-button" id="manage-portfolio-button" href="pages/manage-portfolio.html" hidden>Mi portafolio</a>
           <a class="edit-profile-button" id="manage-services-button" href="pages/manage-services.html" hidden>Gestionar comisiones</a>
           <a class="edit-profile-button" id="manage-requests-button" href="pages/manage-commissions.html" hidden>Solicitudes recibidas</a>
         </div>
-        <p class="profile-note"><i class="fa-regular fa-comment-dots"></i> <span id="profile-response">Respondo mensajes en 1-2 días hábiles</span></p>
+        <p class="profile-note" id="profile-response" hidden></p>
       </aside>
 
       <div class="profile-main">

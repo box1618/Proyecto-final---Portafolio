@@ -1,4 +1,15 @@
-import { Schema, model, type Document } from 'mongoose';
+import { Schema, model, Types, type Document } from 'mongoose';
+
+export interface IPortfolioWork {
+  _id?: Types.ObjectId;
+  title: string;
+  category: string;
+  description?: string;
+  imageUrl: string;
+  year?: string;
+  medium?: string;
+  createdAt: Date;
+}
 
 export interface IUser extends Document {
   name: string;
@@ -12,8 +23,19 @@ export interface IUser extends Document {
   artistTitle?: string;
   bio?: string;
   responseTime?: string;
+  portfolio?: IPortfolioWork[];
   createdAt: Date;
 }
+
+const portfolioWorkSchema = new Schema<IPortfolioWork>({
+  title: { type: String, required: true, trim: true, maxlength: 100 },
+  category: { type: String, required: true, trim: true, maxlength: 60 },
+  description: { type: String, trim: true, maxlength: 500 },
+  imageUrl: { type: String, required: true, trim: true, maxlength: 500 },
+  year: { type: String, trim: true, maxlength: 20 },
+  medium: { type: String, trim: true, maxlength: 80 },
+  createdAt: { type: Date, default: Date.now }
+});
 
 const userSchema = new Schema<IUser>({
   name: { type: String, required: true, trim: true, maxlength: 50 },
@@ -28,6 +50,7 @@ const userSchema = new Schema<IUser>({
   artistTitle: { type: String, trim: true, maxlength: 80 },
   bio: { type: String, trim: true, maxlength: 300 },
   responseTime: { type: String, trim: true, maxlength: 100 },
+  portfolio: { type: [portfolioWorkSchema], default: [] },
   createdAt: { type: Date, default: Date.now }
 });
 
