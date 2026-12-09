@@ -1,3 +1,4 @@
+//controlador para manejar las solicitudes de comisión entre clientes y artistas
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import { CommissionModel, type ICommission } from '../models/Commission';
@@ -24,7 +25,7 @@ export const createCommission = async (req: Request, res: Response) => {
   const packageId = data.packageId;
   if (typeof listingId !== 'string' || !Types.ObjectId.isValid(listingId) ||
       typeof packageId !== 'string' || !Types.ObjectId.isValid(packageId)) {
-    return res.status(400).json({ error: 'Selecciona un servicio y paquete válidos.' });
+    return res.status(400).json({ error: 'Selecciona un servicio y paquete validos' });
   }
 
   const clientId = res.locals.userId;
@@ -42,7 +43,7 @@ export const createCommission = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'El paquete seleccionado ya no está disponible.' });
   }
 
-  // La comisión va al dueño del servicio; los servicios sin dueño son del artista principal.
+  // la comisión va al dueño del servicio los servicios sin dueño son del artista principal
   const artist = listing.artistId
     ? await UserModel.findOne({ _id: listing.artistId, role: { $in: ['artist', 'admin'] } }).select('_id role')
     : await findStudioArtist();
