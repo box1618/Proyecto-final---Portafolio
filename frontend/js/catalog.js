@@ -76,6 +76,13 @@ function renderCatalog(services) {
   catalogList.replaceChildren();
   categoryNav.replaceChildren();
   document.querySelector("#service-count").textContent = String(services.length);
+  categoryNav.hidden = !services.length;
+  if (!services.length) {
+    catalogStatus.textContent = "Este artista todavía no tiene comisiones abiertas.";
+    catalogStatus.hidden = false;
+    catalogList.append(catalogStatus);
+    return;
+  }
 
   const groups = new Map();
   services.forEach((service) => {
@@ -99,16 +106,13 @@ function renderCatalog(services) {
     items.forEach((service) => group.append(createServiceCard(service)));
     catalogList.append(group);
   });
-
-  catalogStatus.hidden = services.length > 0;
-  if (services.length === 0) catalogStatus.textContent = "Todavía no hay comisiones disponibles.";
 }
 
 async function loadCatalog() {
   const artistId = new URLSearchParams(window.location.search).get("id");
-  if (!artistId) return;
+  if (!artistId || !await profileReady) return;
   try {
-    const result = await Artfolio.request(`/services?artist=${encodeURIComponent(artistId)}`, { token: null });
+    const result = await Artfolio.request(`/services?artist=${encodeURIComponent(artistId)}`);
     if (!Array.isArray(result.services)) throw new Error("La respuesta del catálogo no es válida.");
     renderCatalog(result.services);
   } catch (error) {

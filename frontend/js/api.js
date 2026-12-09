@@ -3,6 +3,7 @@ window.Artfolio = (() => {
   const tokenKey = "artfolioToken";
   const userKey = "artfolioUser";
   const expiredKey = "artfolioSessionExpired";
+  let sessionRequest;
 
   class ApiError extends Error {
     constructor(message, status, data) {
@@ -62,6 +63,29 @@ window.Artfolio = (() => {
 
   function isArtist(user) {
     return Boolean(user) && ["artist", "admin"].includes(user.role);
+  }
+
+  function canViewArtistServices(user, artistId) {
+    return user?.role !== "artist" || user.id === artistId;
+  }
+
+  function sessionUser() {
+    const token = getToken();
+    if (!token) return Promise.resolve(null);
+    if (sessionRequest?.token !== token) {
+      const promise = request("/users/me", { token }).then(({ user }) => {
+        if (!user) throw new Error("No se pudo comprobar la sesión.");
+        if (getToken() !== token) return null;
+        setStoredUser(user);
+        return user;
+      }).catch((error) => {
+        if (error.status === 401) return null;
+        if (sessionRequest?.token === token) sessionRequest = undefined;
+        throw error;
+      });
+      sessionRequest = { token, promise };
+    }
+    return sessionRequest.promise;
   }
 
   function dashboardPath(user) {
@@ -190,6 +214,8 @@ window.Artfolio = (() => {
     clearToken,
     consumeSessionExpired,
     isArtist,
+    canViewArtistServices,
+    sessionUser,
     dashboardPath,
     goToLogin,
     showStatus,

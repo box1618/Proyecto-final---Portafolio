@@ -355,8 +355,8 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `GET` | `/api/users/artist` | Perfil público del artista principal (la cuenta `artist` o `admin` más antigua). |
 | `GET` | `/api/users/artists` | Lista pública de artistas para la página de inicio. |
 | `GET` | `/api/users/:id` | Perfil público de un usuario. |
-| `GET` | `/api/services` | Servicios activos con dueño válido. Con `?artist=<id>` devuelve solo los de ese artista. |
-| `GET` | `/api/services/:slug` | Detalle de un servicio. |
+| `GET` | `/api/services` | Servicios activos con dueño válido. Con `?artist=<id>` filtra por artista. Una sesión de artista solo puede consultar sus propios servicios. |
+| `GET` | `/api/services/:slug` | Detalle de un servicio. Los artistas con sesión no pueden consultar fichas ajenas aunque tengan el enlace. |
 
 ### Autenticados
 

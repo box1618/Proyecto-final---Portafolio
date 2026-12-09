@@ -210,17 +210,9 @@
   if (cached) render(cached);
   else renderChecking();
 
-  Artfolio.request("/users/me")
-    .then((result) => {
-      if (!result.user) throw new Error("Sesión sin usuario.");
-      Artfolio.setStoredUser(result.user);
-      render(result.user);
-    })
-    .catch((error) => {
-      if (error && error.status === 401) {
-        render(null);
-        return;
-      }
+  Artfolio.sessionUser()
+    .then(render)
+    .catch(() => {
       if (!cached) render(null);
     });
 })();

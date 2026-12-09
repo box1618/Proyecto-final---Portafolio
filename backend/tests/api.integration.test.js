@@ -697,9 +697,28 @@ test("artists are listed and each artist sees and edits only their own services"
     const manage = await fetch(`${baseUrl}/api/services/manage`, { headers: authHeaders(otherToken) });
     assert.deepEqual((await manage.json()).services, []);
 
+    const foreignCatalog = await fetch(`${baseUrl}/api/services?artist=${artist.id}`, { headers: authHeaders(otherToken) });
+    assert.equal(foreignCatalog.status, 200);
+    assert.deepEqual((await foreignCatalog.json()).services, []);
+    const detail = `${baseUrl}/api/services/${encodeURIComponent(serviceListing.slug)}`;
+    assert.equal((await fetch(detail, { headers: authHeaders(otherToken) })).status, 404);
+    assert.equal((await fetch(detail, { headers: authHeaders(clientToken) })).status, 200);
+    assert.equal((await fetch(detail)).status, 200);
+    assert.equal((await fetch(detail, { headers: authHeaders("invalid-token") })).status, 401);
+
+    const newService = await postJson("/api/services", validListingBody("other-catalog-service"), otherToken);
+    assert.equal(newService.status, 201);
+    const { service } = await newService.json();
+    const scopedCatalog = await fetch(`${baseUrl}/api/services`, { headers: authHeaders(otherToken) });
+    assert.match(scopedCatalog.headers.get("vary"), /Authorization/i);
+    assert.equal(scopedCatalog.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual((await scopedCatalog.json()).services.map((item) => item.id), [service.id]);
+    assert.equal((await fetch(`${baseUrl}/api/services/${service.slug}`, { headers: authHeaders(otherToken) })).status, 200);
+
     const foreignUpdate = await putJson(`/api/services/${serviceListing.id}`, validListingBody("foreign"), otherToken);
     assert.equal(foreignUpdate.status, 404);
   } finally {
+    await ServiceListingModel.deleteMany({ artistId: other.id });
     await UserModel.deleteOne({ _id: other._id });
   }
 });
