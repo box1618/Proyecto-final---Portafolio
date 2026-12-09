@@ -7,7 +7,7 @@ import { registerUser, loginUser, getMyProfile, getPublicProfile, getStudioArtis
 import { updateMyAvatar, updateMyBanner } from '../controllers/profileAvatar.controller';
 import { addPortfolioWork, deletePortfolioWork } from '../controllers/portfolio.controller';
 import { requestPasswordReset, resetPassword } from '../controllers/passwordReset.controller';
-import { requireAuth, requireRole } from '../middleware/auth.middleware';
+import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.middleware';
 import { MAX_IMAGE_BYTES } from '../utils/imageUpload';
 
 const router = Router();
@@ -60,8 +60,8 @@ router.post('/me/avatar', requireAuth, requireRole('client', 'artist', 'admin'),
 router.post('/me/banner', requireAuth, requireRole('artist', 'admin'), handleProfileImageUpload('banner'), updateMyBanner);
 router.post('/me/portfolio', requireAuth, requireRole('artist', 'admin'), handleProfileImageUpload('image'), addPortfolioWork);
 router.delete('/me/portfolio/:workId', requireAuth, requireRole('artist', 'admin'), deletePortfolioWork);
-router.get('/artists', listArtists);
-router.get('/artist', getStudioArtistProfile);
-router.get('/:id', getPublicProfile);
+router.get('/artists', optionalAuth, listArtists);
+router.get('/artist', optionalAuth, getStudioArtistProfile);
+router.get('/:id', optionalAuth, getPublicProfile);
 
 export default router;

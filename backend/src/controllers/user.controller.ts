@@ -88,7 +88,9 @@ export const getMyProfile = async (_req: Request, res: Response) => {
 };
 
 export const getStudioArtistProfile = async (_req: Request, res: Response) => {
-  const user = await findStudioArtist();
+  const user = res.locals.userRole === 'artist'
+    ? await UserModel.findById(res.locals.userId)
+    : await findStudioArtist();
   if (!user) {
     return res.status(503).json({ error: 'Todavía no existe una cuenta de artista o administrador.' });
   }
@@ -97,7 +99,8 @@ export const getStudioArtistProfile = async (_req: Request, res: Response) => {
 
 /** Lista pública de artistas (y administradores) para la página de inicio. */
 export const listArtists = async (_req: Request, res: Response) => {
-  const users = await UserModel.find({ role: { $in: ['artist', 'admin'] } })
+  const ownProfile = res.locals.userRole === 'artist' ? { _id: res.locals.userId } : {};
+  const users = await UserModel.find({ role: { $in: ['artist', 'admin'] }, ...ownProfile })
     .select('-portfolio').sort({ role: -1, createdAt: 1, _id: 1 });
   return res.status(200).json({ artists: users.map((user) => publicProfile(profileUser(user), false)) });
 };
@@ -105,7 +108,9 @@ export const listArtists = async (_req: Request, res: Response) => {
 export const getPublicProfile = async (req: Request, res: Response) => {
   try {
     const user = await UserModel.findById(req.params.id);
-    if (!user) return res.status(404).json({ error: 'No se encontró el perfil.' });
+    if (!user || (res.locals.userRole === 'artist' && user.id !== res.locals.userId)) {
+      return res.status(404).json({ error: 'No se encontró el perfil.' });
+    }
     const profile = profileUser(user);
     return res.status(200).json({
       user: publicProfile(profile)

@@ -12,22 +12,16 @@
 </head>
 <body data-base="../">
   <header class="manager-header">
-    <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
-    <nav class="dashboard-nav" aria-label="Navegación de artista">
-      <a href="manage-commissions.html">Solicitudes</a>
-      <a href="manage-services.html">Servicios</a>
-      <a class="active" href="manage-portfolio.html" aria-current="page">Portafolio</a>
-      <a href="edit-profile.html">Editar perfil</a>
-      <a href="portfolio.html" id="view-public-portfolio">Ver galería</a>
-    </nav>
+    <a class="brand" href="manage-commissions.html" data-session-home>Artfolio <span>Studio</span></a>
+    <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="portfolio" hidden></nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main class="manager">
     <header class="manager-intro">
       <p class="eyebrow">PANEL DE ARTISTA</p>
-      <h1>Gestionar portafolio</h1>
-      <p>Publica tus mejores obras. Cada pieza se muestra en la pared de la galería con su ficha y su marco.</p>
+      <h1>Mi portafolio</h1>
+      <p>Publica obras en tu galería o visita la <a href="portfolio.html" id="view-public-portfolio">vista pública</a>.</p>
     </header>
 
     <div class="manager-layout">

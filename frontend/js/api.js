@@ -69,6 +69,14 @@ window.Artfolio = (() => {
     return user?.role !== "artist" || user.id === artistId;
   }
 
+  function updateSessionProfile(user) {
+    const token = getToken();
+    if (!token) return;
+    setStoredUser(user);
+    sessionRequest = { token, promise: Promise.resolve(user) };
+    window.dispatchEvent(new CustomEvent("artfolio:profile-updated", { detail: user }));
+  }
+
   function sessionUser() {
     const token = getToken();
     if (!token) return Promise.resolve(null);
@@ -135,6 +143,7 @@ window.Artfolio = (() => {
     pending: "Pendiente",
     accepted: "Aceptada",
     in_progress: "En progreso",
+    delivered: "Entregada",
     completed: "Completada",
     rejected: "Rechazada"
   };
@@ -215,6 +224,7 @@ window.Artfolio = (() => {
     consumeSessionExpired,
     isArtist,
     canViewArtistServices,
+    updateSessionProfile,
     sessionUser,
     dashboardPath,
     goToLogin,

@@ -7,62 +7,50 @@ let currentFilter = "all";
 function updateSummary() {
   document.querySelector("#total-count").textContent = String(commissions.length);
   document.querySelector("#active-count").textContent = String(
-    commissions.filter((commission) => !["completed", "rejected"].includes(commission.status)).length
+    commissions.filter(CommissionCard.isActive).length
   );
-  document.querySelector("#completed-count").textContent = String(
-    commissions.filter((commission) => commission.status === "completed").length
+  document.querySelector("#delivered-count").textContent = String(
+    commissions.filter(CommissionCard.isDelivered).length
   );
 }
 
 function matchesFilter(commission) {
   if (currentFilter === "pending") return commission.status === "pending";
-  if (currentFilter === "completed") return commission.status === "completed";
+  if (currentFilter === "delivered") return CommissionCard.isDelivered(commission);
   if (currentFilter === "rejected") return commission.status === "rejected";
-  if (currentFilter === "active") return !["completed", "rejected"].includes(commission.status);
+  if (currentFilter === "active") return CommissionCard.isActive(commission);
   return true;
 }
 
 function createStatusControls(commission) {
-  const available = commission.availableStatuses ?? [];
+  const available = (commission.availableStatuses ?? []).filter((status) => status !== "completed");
   if (!available.length) return document.createDocumentFragment();
   const wrapper = document.createElement("div");
   wrapper.className = "commission-actions";
-
-  const label = document.createElement("label");
-  label.textContent = "Estado";
-  const select = document.createElement("select");
-  select.className = "status-select";
-  select.setAttribute("aria-label", `Estado de ${commission.title}`);
-  [commission.status, ...available].forEach((status) => {
-    const option = document.createElement("option");
-    option.value = status;
-    option.textContent = Artfolio.statusLabel(status);
-    option.selected = status === commission.status;
-    select.append(option);
-  });
-
-  const button = document.createElement("button");
-  button.className = "status-button";
-  button.type = "button";
-  button.textContent = "Guardar estado";
-  button.disabled = true;
 
   const message = document.createElement("p");
   message.className = "commission-message";
   message.setAttribute("role", "status");
   message.hidden = true;
 
-  select.addEventListener("change", () => {
-    button.disabled = select.value === commission.status;
+  const labels = { accepted: "Aceptar solicitud", rejected: "Rechazar solicitud", in_progress: "Marcar en progreso" };
+  const buttons = available.map((status) => {
+    const button = document.createElement("button");
+    button.className = status === "accepted" ? "primary-button" : "secondary-button";
+    button.type = "button";
+    button.textContent = labels[status];
+    button.addEventListener("click", () => updateStatus(status));
+    return button;
   });
 
-  button.addEventListener("click", async () => {
-    button.disabled = true;
+  async function updateStatus(status) {
+    if (status === "rejected" && !window.confirm("¿Rechazar esta solicitud?")) return;
+    buttons.forEach((button) => { button.disabled = true; });
     Artfolio.showStatus(message, "Guardando...", "");
     try {
       const result = await Artfolio.request(
         `/commissions/${encodeURIComponent(commission.id)}/status`,
-        { method: "PATCH", body: { status: select.value } }
+        { method: "PATCH", body: { status } }
       );
       Object.assign(commission, result.commission);
       updateSummary();
@@ -82,75 +70,39 @@ function createStatusControls(commission) {
         error instanceof Error ? error.message : "No se pudo actualizar el estado.",
         "error"
       );
-      button.disabled = false;
+      buttons.forEach((button) => { button.disabled = false; });
     }
-  });
+  }
 
-  label.append(select);
-  wrapper.append(label, button, message);
+  wrapper.append(...buttons, message);
   return wrapper;
 }
 
 function canDeliver(commission) {
-  return ["accepted", "in_progress"].includes(commission.status);
+  return CommissionCard.isActive(commission) || commission.status === "delivered";
 }
 
 function createDeliveryBlock(commission) {
   const block = document.createElement("section");
   block.className = "delivery-block";
 
-  const heading = document.createElement("div");
-  heading.className = "delivery-heading";
-  const title = document.createElement("h4");
-  title.textContent = commission.delivery ? "Obra entregada" : "Enviar obra al cliente";
-  heading.append(title);
-  if (commission.delivery?.deliveredAt) {
-    const date = document.createElement("span");
-    date.textContent = `Enviada el ${Artfolio.formatDate(commission.delivery.deliveredAt)}`;
-    heading.append(date);
-  }
-  block.append(heading);
-
-  if (commission.delivery?.imageUrl) {
-    const media = document.createElement("a");
-    media.className = "delivery-media";
-    media.href = Artfolio.mediaUrl(commission.delivery.imageUrl);
-    media.target = "_blank";
-    media.rel = "noopener";
-    const image = document.createElement("img");
-    image.src = media.href;
-    image.alt = `Obra entregada para ${commission.title}`;
-    image.loading = "lazy";
-    media.append(image);
-    block.append(media);
-
-    if (commission.delivery.message) {
-      const note = document.createElement("p");
-      note.className = "delivery-note";
-      note.textContent = commission.delivery.message;
-      block.append(note);
-    }
-  }
-
-  if (!canDeliver(commission)) {
-    if (commission.status === "pending") {
-      const hint = document.createElement("p");
-      hint.className = "delivery-hint";
-      hint.textContent = "Acepta la solicitud para enviar el trabajo al cliente.";
-      block.append(hint);
-    }
-    return block;
-  }
-
   const form = document.createElement("form");
   form.className = "delivery-form";
+
+  const title = document.createElement("h3");
+  title.textContent = commission.status === "delivered" ? "Reemplazar una entrega" : "Entregar obra";
+  const hint = document.createElement("p");
+  hint.className = "muted";
+  hint.textContent = commission.status === "delivered"
+    ? "El nuevo archivo sustituirá la obra anterior."
+    : "La solicitud se marcará como Entregada al enviar el archivo.";
 
   const fileLabel = document.createElement("label");
   fileLabel.textContent = commission.delivery ? "Reemplazar imagen" : "Imagen de la obra";
   const file = document.createElement("input");
   file.type = "file";
   file.name = "image";
-  file.accept = "image/*";
+  file.accept = "image/jpeg,image/png,image/webp,image/gif";
   file.required = true;
   fileLabel.append(file);
 
@@ -164,9 +116,9 @@ function createDeliveryBlock(commission) {
   noteLabel.append(note);
 
   const button = document.createElement("button");
-  button.className = "status-button delivery-button";
+  button.className = "primary-button delivery-button";
   button.type = "submit";
-  button.textContent = commission.delivery ? "Reemplazar entrega" : "Enviar trabajo";
+  button.textContent = commission.status === "delivered" ? "Reemplazar entrega" : "Entregar obra";
 
   const message = document.createElement("p");
   message.className = "commission-message";
@@ -175,6 +127,7 @@ function createDeliveryBlock(commission) {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (button.disabled) return;
     if (!form.reportValidity()) return;
 
     const selected = file.files && file.files[0];
@@ -199,8 +152,9 @@ function createDeliveryBlock(commission) {
         { method: "POST", body: formData }
       );
       Object.assign(commission, result.commission);
+      updateSummary();
       renderCommissions();
-      Artfolio.showStatus(commissionsStatus, "Trabajo enviado al cliente.", "success");
+      Artfolio.showStatus(commissionsStatus, result.message, "success");
     } catch (error) {
       if (error && error.status === 401) {
         Artfolio.goToLogin("manage-commissions.html");
@@ -219,7 +173,7 @@ function createDeliveryBlock(commission) {
     }
   });
 
-  form.append(fileLabel, noteLabel, button, message);
+  form.append(title, hint, fileLabel, noteLabel, button, message);
   block.append(form);
   return block;
 }
@@ -310,61 +264,19 @@ function createReferences(commission) {
 }
 
 function createCommissionCard(commission) {
-  const card = document.createElement("article");
-  card.className = "order-card";
-
-  const main = document.createElement("div");
-  main.className = "order-main";
-
-  const topline = document.createElement("div");
-  topline.className = "order-topline";
-  const title = document.createElement("h3");
-  title.textContent = commission.title || "Comisión sin título";
-  const badge = document.createElement("span");
-  badge.className = `status-badge${commission.status === "completed" ? " completed" : ""}${commission.status === "rejected" ? " rejected" : ""}`;
-  badge.textContent = Artfolio.statusLabel(commission.status);
-  topline.append(title, badge);
-
-  const meta = document.createElement("div");
-  meta.className = "order-meta";
-  if (commission.client) {
-    const client = document.createElement("span");
-    client.textContent = commission.client.name
-      ? `Cliente: ${commission.client.name}`
-      : `Cliente: ${commission.client.email}`;
-    meta.append(client);
-  }
-  const service = document.createElement("span");
-  service.textContent = commission.serviceName || "Comisión";
-  meta.append(service);
-  if (commission.packageName) {
-    const packageName = document.createElement("span");
-    packageName.textContent = `Paquete: ${commission.packageName}`;
-    meta.append(packageName);
-  }
-  const date = document.createElement("span");
-  date.className = "order-date";
-  date.textContent = commission.status === "completed" && commission.completedAt
-    ? `Completada el ${Artfolio.formatDate(commission.completedAt)}`
-    : `Solicitada el ${Artfolio.formatDate(commission.requestedAt)}`;
-  meta.append(date);
-
-  const price = document.createElement("p");
-  price.className = "order-price";
-  price.textContent = Artfolio.formatPrice(commission.budget || 0);
-
-  const brief = document.createElement("p");
-  brief.className = "commission-brief";
-  brief.textContent = commission.description;
-
-  main.append(topline, meta, price, brief);
+  const client = commission.client?.name || commission.client?.email;
+  const { card, body } = CommissionCard.build(commission, client ? `Cliente: ${client}` : "");
   const references = createReferences(commission);
-  if (references) main.append(references);
-  card.append(main, createStatusControls(commission), createDeliveryBlock(commission));
+  if (references) body.append(references);
+  body.append(createStatusControls(commission));
+  const delivery = CommissionCard.delivery(commission);
+  if (delivery) body.append(delivery);
+  if (canDeliver(commission)) body.append(createDeliveryBlock(commission));
   return card;
 }
 
 function renderCommissions() {
+  const expanded = new Set(Array.from(commissionsList.querySelectorAll(".order-card[open]"), (card) => card.dataset.commissionId));
   commissionsList.replaceChildren();
   const visible = commissions.filter(matchesFilter);
   if (!visible.length) {
@@ -379,7 +291,11 @@ function renderCommissions() {
   }
 
   commissionsStatus.hidden = true;
-  visible.forEach((commission) => commissionsList.append(createCommissionCard(commission)));
+  visible.forEach((commission) => {
+    const card = createCommissionCard(commission);
+    card.open = expanded.has(commission.id);
+    commissionsList.append(card);
+  });
 }
 
 function updateFilter(filter) {

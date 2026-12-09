@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { SMTPServer } = require("smtp-server");
 const { after, before, test } = require("node:test");
 const bcrypt = require("bcrypt");
 const mongoose = require("mongoose");
@@ -352,6 +353,7 @@ test("a password reset is single-use and signs out previous sessions", { skip: !
   t.after(() => UserModel.deleteOne({ _id: account.id }));
 
   const resetEnv = {
+    SMTP_URL: "",
     RESEND_API_KEY: "test-email-key",
     PASSWORD_RESET_FROM: "Artfolio <test@example.test>",
     PUBLIC_FRONTEND_URL: "http://localhost:5500"
@@ -397,6 +399,53 @@ test("a password reset is single-use and signs out previous sessions", { skip: !
   assert.equal(signedIn.status, 200);
   const newSession = await fetch(`${baseUrl}/api/users/me`, { headers: authHeaders((await signedIn.json()).token) });
   assert.equal(newSession.status, 200);
+});
+
+test("password recovery delivers a usable link over SMTP", { skip: !process.env.TEST_MONGO_URI, timeout: 10000 }, async (t) => {
+  let receive;
+  const receivedMail = new Promise((resolve) => { receive = resolve; });
+  const smtp = new SMTPServer({
+    disabledCommands: ["AUTH", "STARTTLS"],
+    onData(stream, session, callback) {
+      const chunks = [];
+      stream.on("data", (chunk) => chunks.push(chunk));
+      stream.on("end", () => {
+        receive({ to: session.envelope.rcptTo[0].address, raw: Buffer.concat(chunks).toString("utf8") });
+        callback();
+      });
+    }
+  });
+  await new Promise((resolve, reject) => {
+    smtp.once("error", reject);
+    smtp.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(() => new Promise((resolve) => smtp.close(resolve)));
+
+  const email = "smtp-recovery@example.test";
+  const account = await UserModel.create({ name: "SMTP Test", email, role: "client", passwordHash: "unused" });
+  t.after(() => UserModel.deleteOne({ _id: account.id }));
+  for (const [key, value] of Object.entries({
+    SMTP_URL: `smtp://127.0.0.1:${smtp.server.address().port}`,
+    PASSWORD_RESET_FROM: "Artfolio <test@example.test>",
+    PUBLIC_FRONTEND_URL: "http://localhost:5500"
+  })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+
+  const requested = await postJson("/api/users/password-reset/request", { email });
+  assert.equal(requested.status, 202);
+  const mail = await receivedMail;
+  assert.equal(mail.to, email);
+  const text = mail.raw.replace(/=\r?\n/g, "").replace(/=3D/g, "=");
+  const link = text.match(/http:\/\/localhost:5500\/pages\/reset-password\.html#token=([a-f0-9]{64})/);
+  assert.ok(link);
+  const reset = await postJson("/api/users/password-reset", { token: link[1], password: "New-SMTP-password1" });
+  assert.equal(reset.status, 200);
 });
 
 test("artists can create and edit service listings while clients cannot", { skip: !process.env.TEST_MONGO_URI }, async () => {
@@ -694,6 +743,12 @@ test("artists are listed and each artist sees and edits only their own services"
     assert.deepEqual((await otherServices.json()).services, []);
 
     const otherToken = createAuthToken(other.id);
+    const ownDirectory = await fetch(`${baseUrl}/api/users/artists`, { headers: authHeaders(otherToken) });
+    assert.deepEqual((await ownDirectory.json()).artists.map((item) => item.id), [other.id]);
+    assert.equal((await fetch(`${baseUrl}/api/users/${artist.id}`, { headers: authHeaders(otherToken) })).status, 404);
+    assert.equal((await fetch(`${baseUrl}/api/users/${artist.id}`, { headers: authHeaders(clientToken) })).status, 200);
+    const ownStudio = await fetch(`${baseUrl}/api/users/artist`, { headers: authHeaders(otherToken) });
+    assert.equal((await ownStudio.json()).user.id, other.id);
     const manage = await fetch(`${baseUrl}/api/services/manage`, { headers: authHeaders(otherToken) });
     assert.deepEqual((await manage.json()).services, []);
 
@@ -1245,6 +1300,8 @@ test("artists send the finished artwork to the client", { skip: !process.env.TES
     });
     assert.equal(response.status, 200);
     const delivered = (await response.json()).commission;
+    assert.equal(delivered.status, "delivered");
+    assert.equal((await CommissionModel.findById(created.id)).status, "delivered");
     assert.equal(new URL(delivered.delivery.imageUrl).searchParams.get("public_id"), assetId);
     assert.equal(delivered.delivery.privateAsset, undefined);
     assert.equal(delivered.delivery.message, message);
@@ -1256,6 +1313,7 @@ test("artists send the finished artwork to the client", { skip: !process.env.TES
   const clientList = await fetch(`${baseUrl}/api/commissions`, { headers: authHeaders(clientToken) });
   assert.equal(clientList.status, 200);
   const deliveredCommission = (await clientList.json()).commissions.find((item) => item.id === created.id);
+  assert.equal(deliveredCommission.status, "delivered");
   assert.equal(new URL(deliveredCommission.delivery.imageUrl).searchParams.get("type"), "authenticated");
   assert.equal(deliveredCommission.delivery.message, message);
   const completed = await patchJson(`/api/commissions/${created.id}/status`, { status: "completed" }, artistToken);

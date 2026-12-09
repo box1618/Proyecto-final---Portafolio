@@ -11,25 +11,29 @@ import { canResolvePrivateImage, discardPrivateImage, privateImageUrl, uploadPri
 
 const transitions: Record<ICommission['status'], ICommission['status'][]> = {
   pending: ['accepted', 'rejected'],
-  accepted: ['in_progress', 'completed'],
-  in_progress: ['completed'],
+  accepted: ['in_progress'],
+  in_progress: [],
+  delivered: ['completed'],
   completed: [],
   rejected: []
 };
 
-function availableStatuses(commission: { status: ICommission['status']; delivery?: ICommission['delivery'] }) {
-  return transitions[commission.status].filter((status) =>
-    status !== 'completed' || Boolean(commission.delivery?.privateAsset || commission.delivery?.imageUrl));
+function effectiveStatus(commission: Pick<ICommission, 'status' | 'delivery'>): ICommission['status'] {
+  // Entregas guardadas antes del estado explícito conservan su historial sin migración.
+  if (['accepted', 'in_progress'].includes(commission.status) &&
+      (commission.delivery?.privateAsset || commission.delivery?.imageUrl)) return 'delivered';
+  return commission.status;
 }
 
 function commissionResponse<T extends Pick<ICommission, '_id' | 'status' | 'delivery' | 'referenceImages'>>(commission: T, role: string) {
   const { delivery, ...dto } = toCommissionDto(commission);
+  const status = effectiveStatus(commission);
   const imageUrl = delivery?.privateAsset
     ? (canResolvePrivateImage(delivery.privateAsset) ? privateImageUrl(delivery.privateAsset) : undefined)
     : delivery?.imageUrl;
   return {
-    ...withReferenceAccess(dto, role),
-    ...(role !== 'client' ? { availableStatuses: availableStatuses(commission) } : {}),
+    ...withReferenceAccess({ ...dto, status }, role),
+    ...(role !== 'client' ? { availableStatuses: transitions[status] } : {}),
     ...(imageUrl ? { delivery: { imageUrl, deliveredAt: delivery?.deliveredAt, message: delivery?.message } } : {})
   };
 }
@@ -175,14 +179,15 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
     : { _id: commissionId, artistId: res.locals.userId };
   const current = await CommissionModel.findOne(filter);
   if (!current) return res.status(404).json({ error: 'No se encontró una comisión asignada a esta cuenta.' });
-  if (status === current.status) {
+  const previousStatus = effectiveStatus(current);
+  if (status === previousStatus) {
     return res.set('Cache-Control', 'private, no-store').status(200).json({
       message: 'La comisión ya tiene ese estado.',
       commission: commissionResponse(current.toObject(), role)
     });
   }
-  if (!availableStatuses(current).includes(status as ICommission['status'])) {
-    const message = status === 'completed' && transitions[current.status].includes(status)
+  if (!transitions[previousStatus].includes(status as ICommission['status'])) {
+    const message = status === 'completed' && ['accepted', 'in_progress'].includes(previousStatus)
       ? 'Primero debes entregar la obra al cliente.'
       : 'No puedes cambiar la comisión a ese estado.';
     return res.status(409).json({ error: message });
@@ -233,9 +238,9 @@ export const deliverCommission = async (req: Request, res: Response) => {
   if (!commission) {
     return res.status(404).json({ error: 'No se encontró una comisión asignada a esta cuenta.' });
   }
-  if (!['accepted', 'in_progress'].includes(commission.status)) {
+  if (!['accepted', 'in_progress', 'delivered'].includes(commission.status)) {
     return res.status(409).json({
-      error: 'Solo puedes enviar una obra si la comisión está aceptada o en progreso.'
+      error: 'Primero acepta la solicitud. Una comisión cerrada no admite cambios en la entrega.'
     });
   }
 
@@ -254,7 +259,7 @@ export const deliverCommission = async (req: Request, res: Response) => {
   };
   const updated = await CommissionModel.findOneAndUpdate(
     { ...filter, status: commission.status, 'delivery.deliveredAt': commission.delivery?.deliveredAt ?? null },
-    { $set: { delivery } },
+    { $set: { delivery, status: 'delivered' } },
     { returnDocument: 'after', runValidators: true }
   );
   if (!updated) {
@@ -264,7 +269,7 @@ export const deliverCommission = async (req: Request, res: Response) => {
   if (commission.delivery?.privateAsset) await discardPrivateImage(commission.delivery.privateAsset);
 
   return res.set('Cache-Control', 'private, no-store').status(200).json({
-    message: 'Trabajo enviado al cliente.',
+    message: 'Obra entregada al cliente.',
     commission: commissionResponse(updated.toObject(), role)
   });
 };

@@ -1,4 +1,4 @@
-import { Router, type RequestHandler } from 'express';
+import { Router } from 'express';
 import {
   createService,
   getPublicService,
@@ -12,17 +12,11 @@ import { imageArrayUpload } from '../utils/imageUpload';
 
 const router = Router();
 const manageServices = [requireAuth, requireRole('artist', 'admin')];
-const catalogCache: RequestHandler = (_req, res, next) => {
-  res.vary('Authorization').set('Cache-Control', 'private, no-store');
-  next();
-};
-const catalogViewer = [catalogCache, optionalAuth];
-
-router.get('/', ...catalogViewer, listPublicServices);
+router.get('/', optionalAuth, listPublicServices);
 router.get('/manage', ...manageServices, listManageableServices);
 router.post('/', ...manageServices, createService);
 router.put('/:id', ...manageServices, updateService);
 router.post('/images', ...manageServices, imageArrayUpload(6), uploadServiceImages);
-router.get('/:slug', ...catalogViewer, getPublicService);
+router.get('/:slug', optionalAuth, getPublicService);
 
 export default router;

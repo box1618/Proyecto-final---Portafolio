@@ -192,7 +192,7 @@ Es una solicitud única de un cliente. Guarda el `clientId`, el `artistId`, el e
 
 **¿Por qué una copia?** Porque si el artista cambia el precio mañana, la comisión de hoy debe conservar el precio acordado. La comisión es un contrato histórico; el servicio es una oferta viva.
 
-Estados posibles: `pending`, `accepted`, `in_progress`, `completed`, `rejected`.
+Estados posibles: `pending`, `accepted`, `in_progress`, `delivered`, `completed`, `rejected`. El panel usa **Entregada** como estado final de las nuevas solicitudes. `completed` se conserva para el historial y la compatibilidad de la API.
 
 ### `User`
 
@@ -207,8 +207,8 @@ Roles `client`, `artist` y `admin`. Se puede registrar una cuenta de cliente o a
 3. **Elige un paquete, escribe la descripción y, si quiere, adjunta referencias.** Las imágenes se suben primero; el navegador envía `listingId`, `packageId`, `description` y los comprobantes de la subida.
 4. **El backend calcula el precio.** `createCommission` busca el servicio y el paquete en MongoDB, toma `selectedPackage.price` y lo guarda como `budget`. El precio que mande el navegador se ignora.
 5. **El cliente sigue el estado** en `client-dashboard.html` con `GET /api/commissions`, que solo devuelve sus propias comisiones.
-6. **El artista las gestiona** en `manage-commissions.html`: una solicitud pendiente se acepta o rechaza. Una aceptada puede pasar a en progreso. Rechazada y completada son estados finales.
-7. **El artista entrega la obra** desde la misma tarjeta. La imagen se guarda de forma privada en MongoDB por defecto. El artista puede completar la comisión después de entregar la obra; el cliente la ve en `client-dashboard.html`.
+6. **El artista abre la solicitud** en `manage-commissions.html` para ver el encargo y sus referencias. Puede aceptar o rechazar una solicitud pendiente. Una solicitud aceptada puede marcarse en progreso.
+7. **El artista entrega la obra** al subir el archivo. MongoDB guarda la imagen de forma privada por defecto y la solicitud cambia automáticamente a **Entregada**. El cliente puede desplegarla y abrir la obra en `client-dashboard.html`.
 
 ---
 
@@ -222,7 +222,7 @@ Roles `client`, `artist` y `admin`. Se puede registrar una cuenta de cliente o a
 - Creación y edición de servicios y paquetes para artistas y administradores.
 - Solicitud de comisión con paquete, descripción y precio calculado en el servidor.
 - Panel del cliente con filtros por estado.
-- Panel del artista para aceptar, iniciar, completar o rechazar solicitudes.
+- Panel del artista para aceptar, iniciar, entregar o rechazar solicitudes. Con sesión de artista se navega por el panel propio; el directorio público sigue disponible para visitantes y clientes.
 
 ---
 
@@ -260,11 +260,14 @@ cp backend/src/.env.example backend/src/.env
 | `CLOUDINARY_CLOUD_NAME` | No | Solo para el proveedor opcional o archivos anteriores de Cloudinary. |
 | `CLOUDINARY_API_KEY` | No | API key de Cloudinary. |
 | `CLOUDINARY_API_SECRET` | No | API secret de Cloudinary. |
-| `RESEND_API_KEY` | Para recuperación | Clave del servicio de correo. |
-| `PASSWORD_RESET_FROM` | Para recuperación | Remitente de un dominio verificado en Resend. |
+| `SMTP_URL` | Una opción para recuperación | URL `smtp://` (STARTTLS) o `smtps://` (TLS directo). Tiene prioridad si la configuras. |
+| `RESEND_API_KEY` | Alternativa para recuperación | Clave de Resend si no usas SMTP. |
+| `PASSWORD_RESET_FROM` | Para recuperación | Remitente autorizado por tu servidor SMTP o por el dominio verificado en Resend. |
 | `PUBLIC_FRONTEND_URL` | Para recuperación | URL base pública del frontend. HTTPS en producción. |
 
 En producción se bloquea CORS por defecto; si el frontend y el API viven en dominios distintos, configura `ALLOW_ORIGIN` con el origen del frontend. MongoDB almacena las nuevas imágenes junto con los datos de la aplicación; incluye sus colecciones en las copias de seguridad y considera su espacio al dimensionar la base.
+
+Para recuperar la contraseña, configura `PUBLIC_FRONTEND_URL` con la dirección donde el usuario puede abrir la página, `PASSWORD_RESET_FROM` y uno de los dos proveedores. En desarrollo puedes usar un buzón SMTP local (por ejemplo, `SMTP_URL=smtp://127.0.0.1:1025`). En producción el remitente y el servidor deben estar autorizados y el frontend debe usar HTTPS. Los enlaces vencen a los 30 minutos.
 
 ### 4. Iniciar MongoDB (opcional con Docker)
 
@@ -316,7 +319,7 @@ El catálogo solo publica servicios asignados a una cuenta de artista o administ
 2. **Servicios anteriores:** haz copia de seguridad de la base. `npm run migrate:service-owners -- correo-del-artista` inventaría los servicios sin dueño; repite con `--apply` solo si ese artista es el destinatario correcto. El comando no cambia propietarios existentes. Los servicios sin dueño quedan ocultos hasta asignarlos; las comisiones existentes conservan su artista.
 3. **Imágenes anteriores:** si instalaste Artfolio con Cloudinary y tienes entregas o referencias públicas, `npm run migrate:commission-media` las inventaría. Repite con `--apply` durante una ventana sin escrituras para convertirlas a Cloudinary autenticado, invalidar la caché pública y actualizar MongoDB sin cambiar mensajes o fechas. Conserva las credenciales de esa cuenta para abrir los archivos ya migrados; las nuevas subidas no las requieren. Revisa manualmente los enlaces de otras cuentas. Los archivos ya descargados no se pueden revocar.
 4. **Configuración:** ejecuta el backend con `NODE_ENV=production` y `npm run build && npm start`. Sirve el frontend con `NODE_ENV=production npm run frontend` y un proxy que enrute `/api` al backend, o configura `FRONTEND_API_BASE_URL=https://api.ejemplo.com/api`. En alojamiento de archivos estáticos sirve `frontend/` y monta `images/` bajo `/images`; configura el mismo proxy `/api`. Usa `/api/health` para comprobar el proceso y `/api/ready` para comprobar MongoDB.
-5. **Verificación externa:** prueba una subida en la instalación final para confirmar sus límites de tamaño y conexión a MongoDB. Las pruebas automáticas suben imágenes reales sin Cloudinary. Para habilitar recuperación por correo fuera de desarrollo, configura un remitente verificado en Resend y verifica la entrega en una cuenta real.
+5. **Verificación externa:** prueba una subida en la instalación final para confirmar sus límites de tamaño y conexión a MongoDB. Las pruebas automáticas suben imágenes reales sin Cloudinary y envían un correo a un servidor SMTP local. En producción configura SMTP o Resend y verifica la entrega a una cuenta real.
 6. **GitHub:** un administrador del repositorio debe exigir PR y el check `validate` para `main` y `develop`, bloquear borrados y force-push, y activar la protección contra secretos si está disponible. Integra esta rama hacia `develop`; el PR de publicación es `develop` → `main` una vez verificados los datos y el despliegue.
 
 ### Scripts disponibles
@@ -353,7 +356,7 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `POST` | `/api/users/password-reset/request` | Recibe `email`; envía el enlace si hay cuenta sin revelar su existencia en la respuesta. |
 | `POST` | `/api/users/password-reset` | Recibe `token` y `password`; el enlace de un solo uso vence a los 30 minutos. |
 | `GET` | `/api/users/artist` | Perfil público del artista principal (la cuenta `artist` o `admin` más antigua). |
-| `GET` | `/api/users/artists` | Lista pública de artistas para la página de inicio. |
+| `GET` | `/api/users/artists` | Directorio público. Con una sesión de artista solo devuelve su propio perfil. |
 | `GET` | `/api/users/:id` | Perfil público de un usuario. |
 | `GET` | `/api/services` | Servicios activos con dueño válido. Con `?artist=<id>` filtra por artista. Una sesión de artista solo puede consultar sus propios servicios. |
 | `GET` | `/api/services/:slug` | Detalle de un servicio. Los artistas con sesión no pueden consultar fichas ajenas aunque tengan el enlace. |
@@ -368,11 +371,11 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `POST` | `/api/users/me/banner` | artist, admin | Sube banner (máx. 5 MB). |
 | `POST` | `/api/users/me/portfolio` | artist, admin | Publica una obra con archivo o URL. |
 | `DELETE` | `/api/users/me/portfolio/:workId` | artist, admin | Quita una obra del portafolio propio. |
-| `GET` | `/api/commissions` | Cualquiera | Cliente: las suyas. Artista: las asignadas. Admin: todas. El artista solo recibe los enlaces de las referencias cuando la comisión está aceptada, en progreso o completada. |
+| `GET` | `/api/commissions` | Cualquiera | Cliente: las suyas. Artista: las asignadas. Admin: todas. El artista recibe los enlaces a las referencias una vez aceptada la solicitud. |
 | `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. Acepta `referenceImages` con hasta 10 comprobantes de la ruta de subida. |
 | `POST` | `/api/commissions/references` | client | Sube hasta 10 referencias privadas (campo `images`, 5 MB por archivo) y devuelve sus comprobantes. |
 | `PATCH` | `/api/commissions/:id/status` | artist, admin | Actualiza una comisión autorizada según sus transiciones. Para completar se requiere una entrega. |
-| `POST` | `/api/commissions/:id/delivery` | artist, admin | Envía la obra al cliente (imagen de máx. 5 MB + mensaje opcional). Requiere una comisión aceptada o en progreso. |
+| `POST` | `/api/commissions/:id/delivery` | artist, admin | Envía una imagen de hasta 5 MB y cambia el estado a `delivered`. Permite reemplazar la entrega mientras la comisión conserva ese estado. |
 | `GET` | `/api/services/manage` | artist, admin | Servicios editables, incluidos los inactivos. |
 | `POST` | `/api/services` | artist, admin | Crea un servicio con paquetes; queda a nombre de quien lo crea. Cada artista solo ve y edita los suyos; el admin, todos. |
 | `PUT` | `/api/services/:id` | artist, admin | Actualiza un servicio. |

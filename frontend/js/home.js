@@ -74,14 +74,12 @@ function createArtistCard(artist, serviceCount) {
   portfolio.href = `portfolio.html?id=${encodeURIComponent(artist.id)}`;
   portfolio.setAttribute("aria-label", `Ver portafolio de ${artist.name}`);
   body.append(avatarCircle(artist, "artist-avatar"), name, handle, title);
-  if (Artfolio.canViewArtistServices(viewer, artist.id)) {
-    const stats = el("p", "artist-stats");
-    stats.append(
-      el("strong", "", String(serviceCount)),
-      document.createTextNode(serviceCount === 1 ? " comisión abierta" : " comisiones abiertas")
-    );
-    body.append(stats);
-  }
+  const stats = el("p", "artist-stats");
+  stats.append(
+    el("strong", "", String(serviceCount)),
+    document.createTextNode(serviceCount === 1 ? " comisión abierta" : " comisiones abiertas")
+  );
+  body.append(stats);
   body.append(portfolio);
 
   card.append(banner, body);
@@ -171,11 +169,11 @@ function greet() {
 async function loadHome() {
   try {
     viewer = await Artfolio.sessionUser();
-    greet();
     if (viewer?.role === "artist") {
-      document.querySelector("#works-title").textContent = "Mis servicios abiertos";
-      document.querySelector("#home-services-link").textContent = "Mis servicios";
+      window.location.replace("manage-commissions.html");
+      return;
     }
+    greet();
     const [artistResult, serviceResult] = await Promise.all([
       Artfolio.request("/users/artists"),
       Artfolio.request("/services")

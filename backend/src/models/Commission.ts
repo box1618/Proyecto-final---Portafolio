@@ -26,7 +26,7 @@ export interface ICommission extends Document {
   title: string;
   description: string;
   budget: number;
-  status: 'pending' | 'accepted' | 'in_progress' | 'completed' | 'rejected';
+  status: 'pending' | 'accepted' | 'in_progress' | 'delivered' | 'completed' | 'rejected';
   requestedAt: Date;
   completedAt?: Date;
   delivery?: ICommissionDelivery;
@@ -66,7 +66,7 @@ const commissionSchema = new Schema<ICommission>({
   budget: { type: Number, required: true, min: 0 },
   status: {
     type: String,
-    enum: ['pending', 'accepted', 'in_progress', 'completed', 'rejected'],
+    enum: ['pending', 'accepted', 'in_progress', 'delivered', 'completed', 'rejected'],
     default: 'pending'
   },
   requestedAt: { type: Date, default: Date.now },

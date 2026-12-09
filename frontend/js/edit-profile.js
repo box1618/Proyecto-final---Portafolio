@@ -90,7 +90,7 @@ form.addEventListener("submit", async (event) => {
       method: "PATCH",
       body: payload
     });
-    Artfolio.setStoredUser(result.user);
+    Artfolio.updateSessionProfile(result.user);
     Artfolio.showStatus(status, "Perfil actualizado.", "success");
     updateAvatar(result.user.name, result.user.avatarUrl);
   } catch (error) {
@@ -124,6 +124,8 @@ async function uploadProfileImage(input, formField, endpoint, responseField, lab
       throw new Error(`El servidor no devolvió la URL de ${label}.`);
     }
     onUploaded(imageUrl);
+    const user = Artfolio.getStoredUser();
+    if (user) Artfolio.updateSessionProfile({ ...user, [responseField]: imageUrl });
     Artfolio.showStatus(
       status,
       formField === "avatar" ? "Foto de perfil actualizada." : "Banner actualizado.",

@@ -4,6 +4,7 @@ import bcrypt from 'bcrypt';
 import { getBcryptSaltRounds, getPasswordResetConfig } from '../conf/env';
 import { UserModel } from '../models/User';
 import { isValidEmail, isValidNewPassword, PASSWORD_REQUIREMENTS } from '../utils/authValidation';
+import { sendPasswordResetMail } from '../utils/passwordResetMail';
 
 const resetLifetime = 30 * 60 * 1000;
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -19,35 +20,25 @@ export const requestPasswordReset = async (req: Request, res: Response) => {
   const user = await UserModel.findOneAndUpdate(
     { email },
     { $set: { passwordResetHash: resetHash, passwordResetExpiresAt: new Date(Date.now() + resetLifetime) } }
-  ).select('_id');
+  ).select('_id +passwordResetHash +passwordResetExpiresAt');
 
   res.status(202).json({ message: 'Si existe una cuenta con ese correo, recibirá un enlace de recuperación.' });
-  if (user) {
-    const link = new URL('pages/reset-password.html', config.frontendUrl);
-    link.hash = new URLSearchParams({ token }).toString();
-    try {
-      const delivery = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: config.from,
-          to: [email],
-          subject: 'Restablece tu contraseña de Artfolio',
-          text: `Abre este enlace para restablecer tu contraseña de Artfolio. Vence en 30 minutos y solo se puede usar una vez.\n\n${link.href}\n\nSi no solicitaste el cambio, ignora este correo.`
-        }),
-        signal: AbortSignal.timeout(5000)
-      });
-      if (!delivery.ok) throw new Error(`HTTP ${delivery.status}`);
-    } catch {
-      await UserModel.updateOne({ _id: user._id, passwordResetHash: resetHash }, {
-        $unset: { passwordResetHash: 1, passwordResetExpiresAt: 1 }
-      }).catch(() => {
-        console.error('No se pudo invalidar el enlace de recuperación no enviado.');
-      });
-      console.error('No se pudo enviar un correo de recuperación.');
-    }
-  }
+  if (!user) return;
 
+  const link = new URL('pages/reset-password.html', config.frontendUrl);
+  link.hash = new URLSearchParams({ token }).toString();
+  try {
+    await sendPasswordResetMail(config, email, link);
+  } catch {
+    // Si el reenvío falla, el usuario aún puede usar un enlace anterior vigente.
+    const previous = user.passwordResetHash && user.passwordResetExpiresAt && user.passwordResetExpiresAt > new Date()
+      ? { $set: { passwordResetHash: user.passwordResetHash, passwordResetExpiresAt: user.passwordResetExpiresAt } }
+      : { $unset: { passwordResetHash: 1, passwordResetExpiresAt: 1 } };
+    await UserModel.updateOne({ _id: user._id, passwordResetHash: resetHash }, previous).catch(() => {
+      console.error('No se pudo restaurar el estado de recuperación.');
+    });
+    console.error(`No se pudo enviar un correo de recuperación por ${config.provider}.`);
+  }
 };
 
 export const resetPassword = async (req: Request, res: Response) => {

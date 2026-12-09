@@ -56,7 +56,12 @@ test("a signed-in client lands on the artists home and opens an artist page", as
   await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
 });
 
-test("an artist sees only their own services, and can still visit another artist's portfolio", async ({ page }) => {
+test("artists return to their panel from public links and keep the same navigation", async ({ page }) => {
+  await page.goto("/pages/home.html");
+  const directoryUrl = page.url();
+  const otherCard = page.locator(".artist-card").filter({ hasText: "E2E Second Artist" });
+  const otherProfile = await otherCard.getByRole("link", { name: "E2E Second Artist", exact: true }).getAttribute("href");
+  const otherPortfolio = await otherCard.getByRole("link", { name: "Ver portafolio de E2E Second Artist" }).getAttribute("href");
   await page.goto("/pages/login.html");
   await page.locator("#email").fill("e2e-artist@example.test");
   await page.locator("#password").fill("e2e-artist-password");
@@ -64,17 +69,21 @@ test("an artist sees only their own services, and can still visit another artist
   await expect(page).toHaveURL(/manage-commissions\.html$/);
 
   await page.goto("/pages/home.html");
-  await expect(page.locator("#works-title")).toHaveText("Mis servicios abiertos");
-  await expect(page.locator("#work-grid")).toContainText("E2E Starter Service");
-  await expect(page.locator("#work-grid")).not.toContainText("E2E Second Service");
-  const otherCard = page.locator(".artist-card").filter({ hasText: "E2E Second Artist" });
-  await expect(otherCard.locator(".artist-stats")).toHaveCount(0);
-  await otherCard.getByRole("link", { name: "E2E Second Artist", exact: true }).click();
-  await expect(page.locator("#profile-name")).toHaveText("E2E Second Artist");
-  await expect(page.locator("#profile-catalog")).toBeHidden();
-  await page.getByRole("link", { name: "Ver trabajos" }).click();
-  await expect(page.locator("#portfolio-gallery")).toContainText("Retrato del segundo artista");
-  await expect(page.getByRole("link", { name: "Comisiones", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/manage-commissions\.html$/);
+  const nav = page.getByRole("navigation", { name: "Panel de artista" });
+  const expectedLinks = ["Solicitudes", "Servicios", "Portafolio", "Editar perfil", "Perfil público"];
+  for (const [label, destination] of [
+    ["Servicios", /manage-services\.html$/], ["Portafolio", /manage-portfolio\.html$/],
+    ["Editar perfil", /edit-profile\.html$/], ["Perfil público", /index\.html\?id=/]
+  ]) {
+    await nav.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(destination);
+    await expect(nav.getByRole("link")).toHaveText(expectedLinks);
+  }
+  await page.goto(new URL(otherProfile, directoryUrl).href);
+  await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
+  await page.goto(new URL(otherPortfolio, directoryUrl).href);
+  await expect(page.locator("#portfolio-artist")).toHaveText("de E2E Artist");
 
   await page.goto("/pages/service.html?slug=e2e-second-service");
   await expect(page.locator("#service-status")).toHaveText("No se encontró el servicio solicitado.");
@@ -110,8 +119,8 @@ test("a remembered session survives reload and logout updates the other tabs", a
   await expect(page.locator(".session-nav")).toContainText("Solicitudes recibidas");
 
   const storefront = await context.newPage();
-  await storefront.goto("/pages/home.html");
-  await storefront.locator("#artist-grid").getByRole("link", { name: "E2E Artist", exact: true }).click();
+  await storefront.goto("/pages/manage-commissions.html");
+  await storefront.getByRole("link", { name: "Perfil público", exact: true }).click();
   await expect(storefront.locator(".session-nav")).toContainText("Solicitudes recibidas");
   await expect(storefront.locator("#manage-services-button")).toBeVisible();
 
@@ -127,7 +136,7 @@ test("a remembered session survives reload and logout updates the other tabs", a
   await expect(storefront.locator("#manage-services-button")).toBeHidden();
 });
 
-test("artist can create a service that is published in the public catalog", async ({ page }) => {
+test("artist creates a service with two packages and reviews it before publishing", async ({ page }) => {
   await page.goto("/pages/login.html");
   await page.locator("#email").fill("e2e-artist@example.test");
   await page.locator("#password").fill("e2e-artist-password");
@@ -137,24 +146,45 @@ test("artist can create a service that is published in the public catalog", asyn
   await expect(page).toHaveURL(/manage-services\.html$/);
   await expect(page.locator(".service-item")).toContainText("E2E Starter Service");
 
-  await page.locator("#service-slug").fill("e2e-new-service");
+  await page.getByRole("button", { name: "Continuar a paquetes" }).click();
+  await expect(page.locator('[aria-current="step"]')).toContainText("Ficha");
   await page.locator("#service-category").fill("Diseño");
   await page.locator("#service-title").fill("Servicio creado desde el panel");
   await page.locator("#service-description").fill("Descripción pública de prueba.");
+  await page.getByText("Imágenes y condiciones", { exact: false }).click();
   await page.locator("#service-rules").fill("Regla de prueba");
+  await page.getByRole("button", { name: "Continuar a paquetes" }).click();
   await page.locator('[data-package-field="name"]').fill("Paquete Básico");
   await page.locator('[data-package-field="price"]').fill("55");
   await page.locator('[data-package-field="description"]').fill("Paquete de prueba.");
   await page.locator('[data-package-field="deliveryDays"]').fill("5");
   await page.locator('[data-package-field="included"]').fill("Una entrega");
-  await page.getByRole("button", { name: "Guardar servicio" }).click();
+  await page.getByRole("button", { name: "Agregar otro paquete" }).click();
+  const secondPackage = page.locator(".package-card").nth(1);
+  await expect(page.locator(".package-card").first()).not.toHaveAttribute("open");
+  await secondPackage.locator('[data-package-field="name"]').fill("Paquete Completo");
+  await secondPackage.locator('[data-package-field="price"]').fill("90");
+  await secondPackage.locator('[data-package-field="description"]').fill("Paquete con fondo ilustrado.");
+  await secondPackage.locator('[data-package-field="deliveryDays"]').fill("8");
+  await secondPackage.locator('[data-package-field="included"]').fill("Dos revisiones");
+  await expect(secondPackage.locator("summary")).toContainText("$90.00 USD · 8 días");
+  await page.getByRole("button", { name: "Revisar visibilidad" }).click();
+  await expect(page.locator("#review-packages li")).toHaveCount(2);
+  await expect(page.locator("#service-settings")).not.toHaveAttribute("open");
+  await page.getByRole("radio", { name: /Guardar oculto/ }).check();
+  await page.getByRole("button", { name: "Guardar oculto" }).click();
   await expect(page.locator(".service-item").filter({hasText: "Servicio creado desde el panel" })).toBeVisible();
+  await expect(page.locator("#editor-status")).toHaveText("Servicio guardado como oculto.");
+  await page.getByRole("radio", { name: /Mostrar en mi perfil/ }).check();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.locator("#editor-status")).toHaveText("Servicio guardado y visible en tu perfil.");
 
   await page.getByRole("link", { name: "Perfil público", exact: true }).click();
   await expect(page.locator("#commission-list")).toContainText("Servicio creado desde el panel");
-  await page.locator('a[href="pages/service.html?slug=e2e-new-service"]').click();
+  await page.locator('a[href="pages/service.html?slug=servicio-creado-desde-el-panel"]').click();
   await expect(page.locator("#service-title")).toHaveText("Servicio creado desde el panel");
-  await expect(page.locator(".package-choice")).toContainText("$55.00 USD");
+  await expect(page.locator(".package-choice")).toHaveCount(2);
+  await expect(page.locator(".package-choice").first()).toContainText("$55.00 USD");
 });
 
 test("artist hangs a work in the public portfolio and can remove it", async ({ page }) => {
@@ -220,6 +250,9 @@ test("client sees the artwork delivered by the artist", async ({ page }) => {
   await expect(page).toHaveURL(/client-dashboard\.html$/);
 
   const card = page.locator(".order-card").filter({ hasText: "E2E Delivered Service" });
+  await expect(card.locator(".status-badge")).toHaveText("Entregada");
+  await expect(card.locator(".delivery-media")).toBeHidden();
+  await card.locator("summary").click();
   await expect(card).toContainText("Obra entregada");
   await expect(card).toContainText("Ilustración final con los ajustes aplicados.");
   await expect(card.locator(".delivery-media img")).toHaveAttribute(
@@ -267,14 +300,17 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
 
   await page.getByRole("button", { name: "Editar perfil" }).click();
   await expect(page.locator("#client-profile")).toBeVisible();
-  await page.locator("#profile-handle").fill("e2e-client");
+  await expect(page.locator("#profile-handle")).toHaveCount(0);
+  await page.getByLabel("Nombre visible").fill("E2E Client Updated");
   await page.locator("#profile-bio").fill("Perfil de cliente de prueba.");
   await page.getByRole("button", { name: "Guardar perfil" }).click();
   await expect(page.locator("#client-profile-status")).toHaveText("Perfil actualizado.");
+  await expect(page.locator("#client-name")).toHaveText("E2E Client Updated");
+  await expect(page.locator("#client-bio")).toHaveText("Perfil de cliente de prueba.");
   await page.reload();
   await expect(page.locator("#client-profile")).toBeHidden();
   await page.getByRole("button", { name: "Editar perfil" }).click();
-  await expect(page.locator("#profile-handle")).toHaveValue("e2e-client");
+  await expect(page.getByLabel("Nombre visible")).toHaveValue("E2E Client Updated");
   await expect(page.locator("#profile-bio")).toHaveValue("Perfil de cliente de prueba.");
 
   await page.goto("/pages/home.html");
@@ -296,20 +332,22 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
 
   const card = page.locator(".order-card").filter({ hasText: "E2E Starter Service" });
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText("Cliente: E2E Client");
+  await expect(card.locator(".order-details")).toBeHidden();
+  await card.locator("summary").click();
+  await expect(card).toContainText("Cliente: E2E Client Updated");
   await expect(card).toContainText("Pendiente");
   await expect(card.locator(".references-locked")).toBeVisible();
 
-  await card.locator(".status-select").selectOption("accepted");
-  await card.getByRole("button", { name: "Guardar estado" }).click();
+  await card.getByRole("button", { name: "Aceptar solicitud" }).click();
   await expect(page.locator("#commissions-status")).toHaveText("Estado actualizado.");
   await expect(page.locator(".order-card").filter({ hasText: "E2E Starter Service" })).toContainText("Aceptada");
   await expect.poll(() => card.locator(".reference-thumb img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 
   await card.locator('.delivery-form input[type="file"]').setInputFiles(path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg"));
   await card.locator(".delivery-form textarea").fill("Aquí tienes la ilustración final.");
-  await card.getByRole("button", { name: "Enviar trabajo" }).click();
-  await expect(page.locator("#commissions-status")).toHaveText("Trabajo enviado al cliente.");
+  await card.getByRole("button", { name: "Entregar obra", exact: true }).click();
+  await expect(page.locator("#commissions-status")).toHaveText("Obra entregada al cliente.");
+  await expect(card.locator(".status-badge")).toHaveText("Entregada");
   await expect(card).toContainText("Obra entregada");
   await expect(card).toContainText("Aquí tienes la ilustración final.");
   await expect(card.locator(".delivery-media img")).toHaveAttribute(
@@ -317,10 +355,9 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
     /\/api\/media\/private\/[a-f0-9-]+\?.*signature=/
   );
   await expect.poll(() => card.locator(".delivery-media img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
-  await card.locator(".status-select").selectOption("completed");
-  await card.getByRole("button", { name: "Guardar estado" }).click();
-  await expect(card).toContainText("Completada");
-  await expect(card.locator(".delivery-form")).toHaveCount(0);
+  await expect(page.locator("#delivered-count")).toHaveText("2");
+  await page.getByRole("button", { name: "Entregadas", exact: true }).click();
+  await expect(card).toBeVisible();
 });
 
 test("a new artist registers and lands signed in on the artist panel", async ({ page }) => {
