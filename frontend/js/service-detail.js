@@ -333,9 +333,25 @@ commissionForm.addEventListener("submit", async (event) => {
       : "";
     Artfolio.showStatus(
       requestStatus,
-      `Solicitud enviada. Presupuesto: ${Artfolio.formatPrice(result.commission.budget)}.${attached}`,
+      `Solicitud enviada. Total: ${Artfolio.formatPrice(result.commission.budget)}.${attached}`,
       "success"
     );
+    const created = result.commission;
+    const client = serviceViewer || Artfolio.getStoredUser() || {};
+    ArtfolioTicket.open({
+      id: created.id,
+      requestedAt: created.requestedAt,
+      status: created.status,
+      clientName: client.name,
+      clientEmail: client.email,
+      artistName: created.artist?.name,
+      serviceName: created.serviceName || currentService.title,
+      packageName: created.packageName || selectedPackage.name,
+      packageDescription: created.packageDescription || selectedPackage.description,
+      deliveryDays: created.packageDeliveryDays || selectedPackage.deliveryDays,
+      referenceCount: created.referenceImageCount,
+      total: created.budget
+    }, { dashboardHref: "client-dashboard.html" });
     form.reset();
     clearReferences();
   } catch (error) {

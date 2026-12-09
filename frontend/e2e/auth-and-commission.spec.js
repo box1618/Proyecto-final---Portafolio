@@ -289,6 +289,15 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
   await page.getByRole("button", { name: "Solicitar comisión", exact: true }).click();
   await expect(page.locator("#request-status")).toContainText("$65.00 USD");
 
+  // Al solicitar se abre el ticket con el folio y el precio total del paquete.
+  const ticket = page.getByRole("dialog", { name: "Ticket de solicitud" });
+  await expect(ticket).toBeVisible();
+  await expect(ticket).toContainText(/Folio AF-[0-9A-F]{8}/);
+  await expect(ticket).toContainText("E2E Artist");
+  await expect(ticket.locator(".ticket-total")).toContainText("$65.00 USD");
+  await ticket.getByRole("button", { name: "Cerrar" }).click();
+  await expect(ticket).toBeHidden();
+
   await page.getByRole("button", { name: "Menú de cuenta" }).click();
   await page.getByRole("link", { name: "Mis solicitudes" }).click();
   await expect(page).toHaveURL(/client-dashboard\.html$/);
@@ -297,6 +306,14 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
   await expect(page.locator(".order-card")).toHaveCount(1);
   await expect(page.locator(".order-card")).toContainText("E2E Starter Service");
   await expect(page.locator(".order-card")).toContainText("Pendiente");
+
+  // El ticket se puede volver a abrir desde la solicitud.
+  await page.locator(".order-card summary").click();
+  await page.getByRole("button", { name: "Ver ticket" }).click();
+  const savedTicket = page.getByRole("dialog", { name: "Ticket de solicitud" });
+  await expect(savedTicket.locator(".ticket-total")).toContainText("$65.00 USD");
+  await expect(savedTicket).toContainText("E2E Artist");
+  await savedTicket.getByRole("button", { name: "Cerrar" }).click();
 
   await page.getByRole("button", { name: "Editar perfil" }).click();
   await expect(page.locator("#client-profile")).toBeVisible();

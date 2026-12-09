@@ -372,7 +372,7 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `POST` | `/api/users/me/portfolio` | artist, admin | Publica una obra con archivo o URL. |
 | `DELETE` | `/api/users/me/portfolio/:workId` | artist, admin | Quita una obra del portafolio propio. |
 | `GET` | `/api/commissions` | Cualquiera | Cliente: las suyas. Artista: las asignadas. Admin: todas. El artista recibe los enlaces a las referencias una vez aceptada la solicitud. |
-| `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. Acepta `referenceImages` con hasta 10 comprobantes de la ruta de subida. |
+| `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. Acepta `referenceImages` con hasta 10 comprobantes de la ruta de subida. La respuesta incluye los datos del ticket (servicio, paquete, días de entrega, artista y total). |
 | `POST` | `/api/commissions/references` | client | Sube hasta 10 referencias privadas (campo `images`, 5 MB por archivo) y devuelve sus comprobantes. |
 | `PATCH` | `/api/commissions/:id/status` | artist, admin | Actualiza una comisión autorizada según sus transiciones. Para completar se requiere una entrega. |
 | `POST` | `/api/commissions/:id/delivery` | artist, admin | Envía una imagen de hasta 5 MB y cambia el estado a `delivered`. Permite reemplazar la entrega mientras la comisión conserva ese estado. |

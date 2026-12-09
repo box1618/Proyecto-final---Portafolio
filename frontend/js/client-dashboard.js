@@ -54,6 +54,31 @@ function renderClientProfile(user) {
   editClientProfileButton.disabled = false;
 }
 
+function createTicketButton(commission) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "ticket-button ticket-open-button";
+  button.textContent = "Ver ticket";
+  button.addEventListener("click", () => {
+    const client = Artfolio.getStoredUser() || {};
+    ArtfolioTicket.open({
+      id: commission.id,
+      requestedAt: commission.requestedAt,
+      status: commission.status,
+      clientName: client.name,
+      clientEmail: client.email,
+      artistName: commission.artist?.name,
+      serviceName: commission.serviceName || commission.title,
+      packageName: commission.packageName,
+      packageDescription: commission.packageDescription,
+      deliveryDays: commission.packageDeliveryDays,
+      referenceCount: commission.referenceImageCount,
+      total: commission.budget
+    });
+  });
+  return button;
+}
+
 function renderOrders() {
   ordersList.replaceChildren();
   const visibleOrders = commissions.filter((commission) => {
@@ -86,6 +111,7 @@ function renderOrders() {
     }
     const delivery = CommissionCard.delivery(commission);
     if (delivery) body.append(delivery);
+    body.append(createTicketButton(commission));
     ordersList.append(card);
   });
 }

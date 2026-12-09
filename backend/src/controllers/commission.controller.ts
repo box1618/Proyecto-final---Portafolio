@@ -79,7 +79,7 @@ export const createCommission = async (req: Request, res: Response) => {
   }
 
   const artist = listing.artistId
-    ? await UserModel.findOne({ _id: listing.artistId, role: { $in: ['artist', 'admin'] } }).select('_id role')
+    ? await UserModel.findOne({ _id: listing.artistId, role: { $in: ['artist', 'admin'] } }).select('_id role name')
     : null;
   if (!artist) {
     return res.status(503).json({
@@ -117,7 +117,13 @@ export const createCommission = async (req: Request, res: Response) => {
       budget: commission.budget,
       status: commission.status,
       requestedAt: commission.requestedAt,
-      referenceImageCount: references.value.length
+      referenceImageCount: references.value.length,
+      // Datos para el ticket de la solicitud; el precio sale del paquete guardado, no del navegador.
+      serviceName: commission.serviceName,
+      packageName: commission.packageName,
+      packageDescription: commission.packageDescription,
+      packageDeliveryDays: commission.packageDeliveryDays,
+      artist: { id: String(artist._id), name: artist.name }
     }
   });
 };
@@ -138,7 +144,16 @@ export const getCommissions = async (_req: Request, res: Response) => {
   res.set('Cache-Control', 'private, no-store');
   const result = commissions.map((commission) => commissionResponse(commission, role));
   if (role === 'client') {
-    return res.status(200).json({ commissions: result });
+    // El cliente ve el nombre del artista (para su ticket); nunca su correo.
+    const artistIds = [...new Set(commissions.map((commission) => String(commission.artistId)))];
+    const artists = await UserModel.find({ _id: { $in: artistIds } }).select('_id name').lean();
+    const artistsById = new Map(artists.map((artist) => [String(artist._id), { id: String(artist._id), name: artist.name }]));
+    return res.status(200).json({
+      commissions: result.map((commission) => ({
+        ...commission,
+        artist: artistsById.get(String(commission.artistId)) ?? null
+      }))
+    });
   }
 
   const clientIds = [...new Set(commissions.map((commission) => String(commission.clientId)))];
