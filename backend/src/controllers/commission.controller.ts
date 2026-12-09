@@ -1,3 +1,4 @@
+//controlador para manejar las solicitudes de comisión entre clientes y artistas
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 import { v2 as cloudinary } from 'cloudinary';
@@ -45,7 +46,7 @@ export const createCommission = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'El paquete seleccionado ya no está disponible.' });
   }
 
-  // La comisión va al dueño del servicio; los servicios sin dueño son del artista principal.
+  // la comisión va al dueño del servicio los servicios sin dueño son del artista principal
   const artist = listing.artistId
     ? await UserModel.findOne({ _id: listing.artistId, role: { $in: ['artist', 'admin'] } }).select('_id role')
     : await findStudioArtist();
