@@ -2,9 +2,9 @@ import type { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import type { HydratedDocument } from 'mongoose';
 import { getBcryptSaltRounds } from '../conf/env';
-import { UserModel, type IPortfolioWork, type IUser } from '../models/User';
+import { UserModel, type IUser } from '../models/User';
 import { createAuthToken } from '../utils/auth.util';
-import { isValidEmail, isValidNewPassword, parseAdultBirthDate, PASSWORD_REQUIREMENTS } from '../utils/authValidation';
+import { isValidEmail, parseAdultBirthDate, PASSWORD_PATTERN } from '../utils/authValidation';
 import { findStudioArtist } from '../utils/studioArtist';
 
 const publicUser = (user: { id: string; name: string; email: string; role: string }) => ({
@@ -13,21 +13,6 @@ const publicUser = (user: { id: string; name: string; email: string; role: strin
   email: user.email,
   role: user.role
 });
-
-export function toPortfolioDto(work: IPortfolioWork) {
-  return {
-    id: String(work._id),
-    title: work.title,
-    category: work.category,
-    description: work.description,
-    imageUrl: work.imageUrl,
-    year: work.year,
-    medium: work.medium,
-    createdAt: work.createdAt
-  };
-}
-
-type PortfolioDto = ReturnType<typeof toPortfolioDto>;
 
 const profileUser = (user: HydratedDocument<IUser>): {
   id: string;
@@ -40,7 +25,6 @@ const profileUser = (user: HydratedDocument<IUser>): {
   artistTitle?: string;
   bio?: string;
   responseTime?: string;
-  portfolio?: PortfolioDto[];
 } => {
   const profile = {
     id: user.id,
@@ -55,14 +39,16 @@ const profileUser = (user: HydratedDocument<IUser>): {
 
   return {
     ...profile,
+    handle: user.handle || 'artfoliostudio',
+    avatarUrl: user.avatarUrl,
     bannerUrl: user.bannerUrl,
-    artistTitle: user.artistTitle || 'Artista',
-    responseTime: user.responseTime,
-    portfolio: (user.portfolio ?? []).map(toPortfolioDto)
+    artistTitle: user.artistTitle || 'Artista digital / concept artist',
+    bio: user.bio || 'Diseño mundos, personajes y escenas para historias que merecen ser recordadas.',
+    responseTime: user.responseTime || 'Respondo mensajes en 1-2 días hábiles'
   };
 };
 
-function publicProfile(profile: ReturnType<typeof profileUser>, includePortfolio = true) {
+function publicProfile(profile: NonNullable<Awaited<ReturnType<typeof profileUser>>>) {
   return {
     id: profile.id,
     name: profile.name,
@@ -75,8 +61,7 @@ function publicProfile(profile: ReturnType<typeof profileUser>, includePortfolio
           bannerUrl: profile.bannerUrl,
           artistTitle: profile.artistTitle,
           bio: profile.bio,
-          responseTime: profile.responseTime,
-          ...(includePortfolio ? { portfolio: profile.portfolio ?? [] } : {})
+          responseTime: profile.responseTime
         })
   };
 }
@@ -97,9 +82,8 @@ export const getStudioArtistProfile = async (_req: Request, res: Response) => {
 
 /** Lista pública de artistas (y administradores) para la página de inicio. */
 export const listArtists = async (_req: Request, res: Response) => {
-  const users = await UserModel.find({ role: { $in: ['artist', 'admin'] } })
-    .select('-portfolio').sort({ role: -1, createdAt: 1, _id: 1 });
-  return res.status(200).json({ artists: users.map((user) => publicProfile(profileUser(user), false)) });
+  const users = await UserModel.find({ role: { $in: ['artist', 'admin'] } }).sort({ role: -1, createdAt: 1, _id: 1 });
+  return res.status(200).json({ artists: users.map((user) => publicProfile(profileUser(user))) });
 };
 
 export const getPublicProfile = async (req: Request, res: Response) => {
@@ -161,7 +145,7 @@ export const updateMyProfile = async (req: Request, res: Response) => {
   if (responseTime !== undefined) user.responseTime = responseTime;
   await user.save();
 
-  return res.status(200).json({ message: 'Perfil actualizado.', user: profileUser(user) });
+  return res.status(200).json({ message: 'Perfil actualizado', user: profileUser(user) });
 };
 
 export const registerUser = async (req: Request, res: Response) => {
@@ -176,20 +160,17 @@ export const registerUser = async (req: Request, res: Response) => {
   const password = typeof data.password === 'string' ? data.password : '';
   const repeatPassword = typeof data.repeatPassword === 'string' ? data.repeatPassword : '';
   const birthDate = parseAdultBirthDate(data.birthDate);
-  // Tipo de cuenta elegido en el registro. Nunca se acepta 'admin' ni el campo 'role'.
-  const accountType = data.accountType === undefined ? 'client' : data.accountType;
 
   if (!name || name.length > 50) {
     return res.status(400).json({ error: 'El nombre es obligatorio y debe tener máximo 50 caracteres.' });
   }
-  if (accountType !== 'client' && accountType !== 'artist') {
-    return res.status(400).json({ error: 'Elige si quieres una cuenta de cliente o de artista.' });
-  }
   if (!isValidEmail(email)) {
     return res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
   }
-  if (!isValidNewPassword(password)) {
-    return res.status(400).json({ error: PASSWORD_REQUIREMENTS });
+  if (!PASSWORD_PATTERN.test(password)) {
+    return res.status(400).json({
+      error: 'La contraseña debe tener entre 8 y 128 caracteres, una mayúscula, una minúscula y un número.'
+    });
   }
   if (password !== repeatPassword) {
     return res.status(400).json({ error: 'Las contraseñas no coinciden.' });
@@ -205,15 +186,7 @@ export const registerUser = async (req: Request, res: Response) => {
     }
 
     const passwordHash = await bcrypt.hash(password, getBcryptSaltRounds());
-    const user = await UserModel.create({
-      name,
-      email,
-      passwordHash,
-      birthDate,
-      role: accountType,
-      // El nombre de usuario sirve de @handle inicial para el perfil público del artista.
-      ...(accountType === 'artist' ? { handle: toHandle(name) } : {})
-    });
+    const user = await UserModel.create({ name, email, passwordHash, birthDate, role: 'client' });
 
     return res.status(201).json({
       message: 'Usuario registrado exitosamente.',
@@ -237,11 +210,11 @@ export const loginUser = async (req: Request, res: Response) => {
   const data = body as Record<string, unknown>;
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
   const password = typeof data.password === 'string' ? data.password : '';
-  if (!isValidEmail(email) || !password || Buffer.byteLength(password, 'utf8') > 72) {
+  if (!isValidEmail(email) || !password) {
     return res.status(400).json({ error: 'Ingresa un correo y contraseña válidos.' });
   }
 
-  const user = await UserModel.findOne({ email }).select('+passwordHash +sessionVersion');
+  const user = await UserModel.findOne({ email }).select('+passwordHash');
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
   }
@@ -249,22 +222,9 @@ export const loginUser = async (req: Request, res: Response) => {
   return res.status(200).json({
     message: 'Inicio de sesión exitoso.',
     user: publicUser(user),
-    token: createAuthToken(user.id, user.sessionVersion)
+    token: createAuthToken(user.id)
   });
 };
-
-/** Convierte el nombre en un @handle válido (letras, números, punto, guion y guion bajo). */
-function toHandle(name: string): string | undefined {
-  const handle = name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/^@/, '')
-    .replace(/\s+/g, '.')
-    .replace(/[^a-zA-Z0-9._-]/g, '')
-    .slice(0, 30)
-    .toLowerCase();
-  return handle || undefined;
-}
 
 function isDuplicateKeyError(error: unknown): boolean {
   return Boolean(
