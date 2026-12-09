@@ -60,7 +60,7 @@ test("a signed-in client lands on the artists home and opens an artist page", as
   await expect(page.locator("#work-grid")).toContainText("E2E Starter Service");
 
   await page.locator(".work-artist").first().click();
-  await expect(page).toHaveURL(/index.html?id=/);
+  await expect(page).toHaveURL(/index\.html\?id=/);
   await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
 });
 
