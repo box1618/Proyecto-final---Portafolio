@@ -27,7 +27,13 @@ const manageCommissions = [requireAuth, requireRole('artist', 'admin')];
 
 router.get('/', requireAuth, getCommissions);
 router.post('/', requireAuth, requireRole('client'), createCommission);
-router.post('/references', requireAuth, requireRole('client'), imageArrayUpload(MAX_REFERENCE_IMAGES), uploadReferenceImages);
+router.post(
+  '/references',
+  requireAuth,
+  requireRole('client'),
+  imageArrayUpload(MAX_REFERENCE_IMAGES),
+  uploadReferenceImages
+);
 router.patch('/:id/status', ...manageCommissions, updateCommissionStatus);
 router.post('/:id/delivery', ...manageCommissions, (req, res, next) => {
   deliveryUpload.single('image')(req, res, (error) => {
