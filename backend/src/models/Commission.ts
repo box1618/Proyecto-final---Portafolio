@@ -1,5 +1,12 @@
 import { Schema, model, Types, type Document } from 'mongoose';
 
+export interface ICommissionDelivery {
+  imageUrl?: string;
+  privateAsset?: string;
+  message?: string;
+  deliveredAt: Date;
+}
+
 export interface ICommission extends Document {
   clientId: Types.ObjectId;
   artistId: Types.ObjectId;
@@ -9,6 +16,8 @@ export interface ICommission extends Document {
   serviceDescription?: string;
   serviceRules?: string[];
   serviceImages?: string[];
+  /** Imágenes de referencia que adjunta el cliente (máx. 10). */
+  referenceImages: string[];
   packageName?: string;
   packageDescription?: string;
   packageIncluded?: string;
@@ -17,10 +26,18 @@ export interface ICommission extends Document {
   title: string;
   description: string;
   budget: number;
-  status: 'pending' | 'accepted' | 'in_progress' | 'completed' | 'rejected';
+  status: 'pending' | 'accepted' | 'in_progress' | 'delivered' | 'completed' | 'rejected';
   requestedAt: Date;
   completedAt?: Date;
+  delivery?: ICommissionDelivery;
 }
+
+const commissionDeliverySchema = new Schema<ICommissionDelivery>({
+  imageUrl: { type: String, trim: true },
+  privateAsset: { type: String, trim: true },
+  message: { type: String, trim: true, maxlength: 500 },
+  deliveredAt: { type: Date, default: Date.now }
+}, { _id: false });
 
 const commissionSchema = new Schema<ICommission>({
   clientId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -31,6 +48,14 @@ const commissionSchema = new Schema<ICommission>({
   serviceDescription: { type: String, trim: true, maxlength: 2000 },
   serviceRules: { type: [String], default: [] },
   serviceImages: { type: [String], default: [] },
+  referenceImages: {
+    type: [{ type: String, trim: true, maxlength: 500 }],
+    default: [],
+    validate: {
+      validator: (images: string[]) => images.length <= 10,
+      message: 'Una solicitud puede tener máximo 10 imágenes de referencia.'
+    }
+  },
   packageName: { type: String, trim: true, maxlength: 50 },
   packageDescription: { type: String, trim: true, maxlength: 500 },
   packageIncluded: { type: String, trim: true, maxlength: 500 },
@@ -41,11 +66,12 @@ const commissionSchema = new Schema<ICommission>({
   budget: { type: Number, required: true, min: 0 },
   status: {
     type: String,
-    enum: ['pending', 'accepted', 'in_progress', 'completed', 'rejected'],
+    enum: ['pending', 'accepted', 'in_progress', 'delivered', 'completed', 'rejected'],
     default: 'pending'
   },
   requestedAt: { type: Date, default: Date.now },
-  completedAt: { type: Date }
+  completedAt: { type: Date },
+  delivery: { type: commissionDeliverySchema, default: undefined }
 });
 
 export const CommissionModel = model<ICommission>('Commission', commissionSchema);

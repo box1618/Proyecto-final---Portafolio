@@ -3,6 +3,7 @@ window.Artfolio = (() => {
   const tokenKey = "artfolioToken";
   const userKey = "artfolioUser";
   const expiredKey = "artfolioSessionExpired";
+  let sessionRequest;
 
   class ApiError extends Error {
     constructor(message, status, data) {
@@ -64,8 +65,39 @@ window.Artfolio = (() => {
     return Boolean(user) && ["artist", "admin"].includes(user.role);
   }
 
+  function canViewArtistServices(user, artistId) {
+    return user?.role !== "artist" || user.id === artistId;
+  }
+
+  function updateSessionProfile(user) {
+    const token = getToken();
+    if (!token) return;
+    setStoredUser(user);
+    sessionRequest = { token, promise: Promise.resolve(user) };
+    window.dispatchEvent(new CustomEvent("artfolio:profile-updated", { detail: user }));
+  }
+
+  function sessionUser() {
+    const token = getToken();
+    if (!token) return Promise.resolve(null);
+    if (sessionRequest?.token !== token) {
+      const promise = request("/users/me", { token }).then(({ user }) => {
+        if (!user) throw new Error("No se pudo comprobar la sesión.");
+        if (getToken() !== token) return null;
+        setStoredUser(user);
+        return user;
+      }).catch((error) => {
+        if (error.status === 401) return null;
+        if (sessionRequest?.token === token) sessionRequest = undefined;
+        throw error;
+      });
+      sessionRequest = { token, promise };
+    }
+    return sessionRequest.promise;
+  }
+
   function dashboardPath(user) {
-    return isArtist(user) ? "manage-commissions.html" : "client-dashboard.html";
+    return isArtist(user) ? "manage-commissions.html" : "home.html";
   }
 
   function goToLogin(returnTo) {
@@ -96,6 +128,10 @@ window.Artfolio = (() => {
     return `$${Number(value).toFixed(2)} USD`;
   }
 
+  function mediaUrl(url) {
+    return url.startsWith("/api/media/") ? `${baseUrl}${url.slice(4)}` : url;
+  }
+
   function formatDate(value) {
     const date = new Date(value);
     return Number.isNaN(date.getTime())
@@ -107,6 +143,7 @@ window.Artfolio = (() => {
     pending: "Pendiente",
     accepted: "Aceptada",
     in_progress: "En progreso",
+    delivered: "Entregada",
     completed: "Completada",
     rejected: "Rechazada"
   };
@@ -186,10 +223,14 @@ window.Artfolio = (() => {
     clearToken,
     consumeSessionExpired,
     isArtist,
+    canViewArtistServices,
+    updateSessionProfile,
+    sessionUser,
     dashboardPath,
     goToLogin,
     showStatus,
     getInitials,
+    mediaUrl,
     formatPrice,
     formatDate,
     statusLabel,

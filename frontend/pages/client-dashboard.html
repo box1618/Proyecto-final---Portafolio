@@ -12,41 +12,39 @@
   <header class="dashboard-header">
     <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
     <nav class="dashboard-nav" aria-label="Navegación de cliente">
-      <a href="../index.html">Perfil del artista</a>
+      <a href="home.html">Explorar artistas</a>
     </nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main class="dashboard">
-    <section class="welcome">
-      <div>
-        <p class="eyebrow">TU ESPACIO DE CLIENTE</p>
-        <h1>Hola, <span id="client-name">...</span></h1>
-        <p id="client-email" class="muted"></p>
+    <section class="welcome" id="perfil" aria-label="Mi perfil">
+      <div class="client-identity">
+        <div class="client-avatar" aria-hidden="true">
+          <span id="client-avatar-initials">C</span>
+          <img id="client-avatar-image" alt="" hidden>
+        </div>
+        <div>
+          <p class="eyebrow">MI PERFIL</p>
+          <h1 id="client-name">Mi cuenta</h1>
+          <p id="client-email" class="muted"></p>
+          <p id="client-bio" class="client-bio" hidden></p>
+        </div>
       </div>
       <div class="welcome-actions">
-        <button id="edit-client-profile-button" class="new-request" type="button" aria-expanded="false" aria-controls="client-profile">Editar perfil</button>
-        <a class="new-request" href="../index.html#commission-list">Explorar comisiones <span aria-hidden="true">→</span></a>
+        <button id="edit-client-profile-button" class="secondary-button" type="button" aria-expanded="false" aria-controls="client-profile" disabled>Editar perfil</button>
       </div>
     </section>
 
     <section class="client-profile" id="client-profile" aria-labelledby="client-profile-title" hidden>
       <div class="profile-heading">
         <div>
-          <p class="eyebrow">TU CUENTA</p>
-          <h2 id="client-profile-title">Mi perfil</h2>
-        </div>
-        <div class="client-avatar" id="client-avatar" aria-label="Foto de perfil">
-          <span id="client-avatar-initials">C</span>
-          <img id="client-avatar-image" alt="Foto de perfil" hidden>
+          <h2 id="client-profile-title">Editar perfil</h2>
         </div>
       </div>
       <form id="client-profile-form" class="client-profile-form">
-        <label for="profile-name">Nombre</label>
+        <label for="profile-name">Nombre visible</label>
         <input id="profile-name" name="name" maxlength="50" required>
-
-        <label for="profile-handle">Usuario</label>
-        <div class="handle-input"><span aria-hidden="true">@</span><input id="profile-handle" name="handle" maxlength="30" pattern="[a-zA-Z0-9._-]+" required></div>
 
         <label for="profile-bio">Biografía</label>
         <textarea id="profile-bio" name="bio" maxlength="300" rows="3" placeholder="Cuéntanos un poco sobre ti (opcional)."></textarea>
@@ -55,7 +53,7 @@
         <input id="profile-avatar-file" name="avatar" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
         <small class="profile-hint">JPG, PNG, WebP o GIF. Máximo 5 MB.</small>
 
-        <button id="save-profile-button" class="save-profile-button" type="submit">Guardar perfil</button>
+        <button id="save-profile-button" class="primary-button save-profile-button" type="submit">Guardar perfil</button>
         <p id="client-profile-status" class="profile-status" role="status" hidden></p>
       </form>
     </section>
@@ -71,7 +69,7 @@
       </article>
       <article class="summary-card">
         <span class="summary-icon complete-icon" aria-hidden="true">✓</span>
-        <div><p>Completadas</p><strong id="completed-count">0</strong></div>
+        <div><p>Entregadas</p><strong id="delivered-count">0</strong></div>
       </article>
     </section>
 
@@ -84,7 +82,7 @@
         <div class="order-filters" role="group" aria-label="Filtrar solicitudes">
           <button type="button" class="filter-button selected" data-filter="all" aria-pressed="true">Todas</button>
           <button type="button" class="filter-button" data-filter="active" aria-pressed="false">En progreso</button>
-          <button type="button" class="filter-button" data-filter="completed" aria-pressed="false">Completadas</button>
+          <button type="button" class="filter-button" data-filter="delivered" aria-pressed="false">Entregadas</button>
         </div>
       </div>
       <p id="dashboard-status" class="dashboard-status" role="status">Cargando tus solicitudes...</p>
@@ -95,6 +93,7 @@
   <script src="../js/config.js"></script>
   <script src="../js/api.js"></script>
   <script src="../js/session-ui.js"></script>
+  <script src="../js/commission-card.js"></script>
   <script src="../js/client-dashboard.js"></script>
 </body>
 </html>

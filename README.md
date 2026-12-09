@@ -22,7 +22,7 @@ index.html (catálogo)
 | **Backend** | Node.js, Express 5, TypeScript |
 | **Base de datos** | MongoDB con Mongoose |
 | **Autenticación** | bcrypt + JSON Web Token (JWT) |
-| **Imágenes** | Cloudinary + multer |
+| **Imágenes** | MongoDB + multer + Sharp; Cloudinary opcional |
 | **Pruebas** | `node:test`, Playwright, GitHub Actions |
 
 ---
@@ -192,22 +192,23 @@ Es una solicitud única de un cliente. Guarda el `clientId`, el `artistId`, el e
 
 **¿Por qué una copia?** Porque si el artista cambia el precio mañana, la comisión de hoy debe conservar el precio acordado. La comisión es un contrato histórico; el servicio es una oferta viva.
 
-Estados posibles: `pending`, `accepted`, `in_progress`, `completed`, `rejected`.
+Estados posibles: `pending`, `accepted`, `in_progress`, `delivered`, `completed`, `rejected`. El panel usa **Entregada** como estado final de las nuevas solicitudes. `completed` se conserva para el historial y la compatibilidad de la API.
 
 ### `User`
 
-Roles `client`, `artist` y `admin`. El `passwordHash` tiene `select: false`, así que ninguna consulta normal lo devuelve; solo el login lo pide explícitamente. Los clientes se registran siempre como `client`; el rol de artista se asigna manualmente en MongoDB.
+Roles `client`, `artist` y `admin`. Se puede registrar una cuenta de cliente o artista; el registro no concede el rol de administrador. El `passwordHash` queda fuera de las consultas normales y nunca sale por la API.
 
 ---
 
 ## Flujo de una comisión
 
-1. **El cliente entra al catálogo** (`index.html`). `catalog.js` llama a `GET /api/services` y muestra los servicios activos.
+1. **El cliente entra al directorio** (`pages/home.html`). Puede explorar servicios activos y abrir el perfil de su artista.
 2. **Abre el detalle** (`pages/service.html?slug=...`). `service-detail.js` llama a `GET /api/services/:slug`.
-3. **Elige un paquete y escribe la descripción.** El navegador solo envía `listingId`, `packageId` y `description`.
+3. **Elige un paquete, escribe la descripción y, si quiere, adjunta referencias.** Las imágenes se suben primero; el navegador envía `listingId`, `packageId`, `description` y los comprobantes de la subida.
 4. **El backend calcula el precio.** `createCommission` busca el servicio y el paquete en MongoDB, toma `selectedPackage.price` y lo guarda como `budget`. El precio que mande el navegador se ignora.
 5. **El cliente sigue el estado** en `client-dashboard.html` con `GET /api/commissions`, que solo devuelve sus propias comisiones.
-6. **El artista las gestiona** en `manage-commissions.html` con `PATCH /api/commissions/:id/status`, que solo permite cambiar comisiones asignadas a él.
+6. **El artista abre la solicitud** en `manage-commissions.html` para ver el encargo y sus referencias. Puede aceptar o rechazar una solicitud pendiente. Una solicitud aceptada puede marcarse en progreso.
+7. **El artista entrega la obra** al subir el archivo. MongoDB guarda la imagen de forma privada por defecto y la solicitud cambia automáticamente a **Entregada**. El cliente puede desplegarla y abrir la obra en `client-dashboard.html`.
 
 ---
 
@@ -215,13 +216,13 @@ Roles `client`, `artist` y `admin`. El `passwordHash` tiene `select: false`, as�
 
 - Catálogo público de servicios con filtros por categoría.
 - Perfil público del artista con foto, banner, biografía y portafolio.
-- Registro e inicio de sesión con JWT; registro exclusivo para clientes.
+- Registro para clientes y artistas, inicio de sesión con JWT y recuperación de contraseña por correo.
 - Edición de perfil y subida de avatar para clientes.
 - Edición de perfil y subida de avatar/banner para artistas y administradores.
 - Creación y edición de servicios y paquetes para artistas y administradores.
 - Solicitud de comisión con paquete, descripción y precio calculado en el servidor.
 - Panel del cliente con filtros por estado.
-- Panel del artista para aceptar, iniciar, completar o rechazar solicitudes.
+- Panel del artista para aceptar, iniciar, entregar o rechazar solicitudes. Con sesión de artista se navega por el panel propio; el directorio público sigue disponible para visitantes y clientes.
 
 ---
 
@@ -231,7 +232,7 @@ Roles `client`, `artist` y `admin`. El `passwordHash` tiene `select: false`, as�
 
 - Node.js 22 o superior.
 - MongoDB local o una cadena de conexión de MongoDB Atlas.
-- Una cuenta de Cloudinary solo si vas a subir imágenes.
+- Las subidas de imágenes funcionan con la misma base de MongoDB; no necesitas una cuenta de Cloudinary.
 
 ### 2. Instalar dependencias
 
@@ -254,11 +255,19 @@ cp backend/src/.env.example backend/src/.env
 | `JWT_SECRET` | Sí | Secreto aleatorio de 32 caracteres o más. |
 | `BCRYPT_SALT_ROUNDS` | No | Rondas de bcrypt. Por defecto `10`. |
 | `ALLOW_ORIGIN` | No | Orígenes permitidos por CORS, separados por coma. |
-| `CLOUDINARY_CLOUD_NAME` | No | Nombre del cloud de Cloudinary. |
+| `TRUST_PROXY_HOPS` | No | Número fijo de proxies de confianza entre el cliente y el API, por defecto `0`. Si se configura, el backend debe estar accesible solo desde ese proxy. |
+| `MEDIA_STORAGE` | No | `mongo` por defecto. `cloudinary` es una alternativa optativa. |
+| `CLOUDINARY_CLOUD_NAME` | No | Solo para el proveedor opcional o archivos anteriores de Cloudinary. |
 | `CLOUDINARY_API_KEY` | No | API key de Cloudinary. |
 | `CLOUDINARY_API_SECRET` | No | API secret de Cloudinary. |
+| `SMTP_URL` | Una opción para recuperación | URL `smtp://` (STARTTLS) o `smtps://` (TLS directo). Tiene prioridad si la configuras. |
+| `RESEND_API_KEY` | Alternativa para recuperación | Clave de Resend si no usas SMTP. |
+| `PASSWORD_RESET_FROM` | Para recuperación | Remitente autorizado por tu servidor SMTP o por el dominio verificado en Resend. |
+| `PUBLIC_FRONTEND_URL` | Para recuperación | URL base pública del frontend. HTTPS en producción. |
 
-Si no defines `ALLOW_ORIGIN`, CORS queda abierto; en producción conviene restringirlo al dominio del frontend. Sin credenciales de Cloudinary, el resto del catálogo funciona, pero las subidas de imagen responden con un error explícito.
+En producción se bloquea CORS por defecto; si el frontend y el API viven en dominios distintos, configura `ALLOW_ORIGIN` con el origen del frontend. MongoDB almacena las nuevas imágenes junto con los datos de la aplicación; incluye sus colecciones en las copias de seguridad y considera su espacio al dimensionar la base.
+
+Para recuperar la contraseña, configura `PUBLIC_FRONTEND_URL` con la dirección donde el usuario puede abrir la página, `PASSWORD_RESET_FROM` y uno de los dos proveedores. En desarrollo puedes usar un buzón SMTP local (por ejemplo, `SMTP_URL=smtp://127.0.0.1:1025`). En producción el remitente y el servidor deben estar autorizados y el frontend debe usar HTTPS. Los enlaces vencen a los 30 minutos.
 
 ### 4. Iniciar MongoDB (opcional con Docker)
 
@@ -270,11 +279,17 @@ Y usa `MONGO_URI=mongodb://127.0.0.1:27017/artfolio`.
 
 ### 5. Cargar los servicios de ejemplo
 
+Primero crea la cuenta de artista que será dueña de esos servicios (pasos 6 y 7). Luego ejecuta:
+
 ```bash
-npm run seed:services
+npm run seed:services -- correo@ejemplo.com
 ```
 
 El seed solo agrega los servicios que todavía no existen; no sobrescribe cambios.
+
+Con una cuenta de artista ya creada, `npm run seed:portfolio -- correo@ejemplo.com` agrega cuatro obras de muestra a esa cuenta. Las reproducciones son de dominio público y proceden de The Met Open Access: [Hokusai](https://www.metmuseum.org/art/collection/search/45434), [David](https://www.metmuseum.org/art/collection/search/436105), [Bruegel](https://www.metmuseum.org/art/collection/search/435809) y [Van Gogh](https://www.metmuseum.org/art/collection/search/437984).
+
+El directorio de artistas enlaza a cada perfil y galería. Desde **Mi portafolio**, cada artista puede subir un archivo JPG, PNG, WebP o GIF de hasta 5 MB, pegar una URL o quitar una obra. La galería enmarca las imágenes automáticamente.
 
 ### 6. Arrancar el proyecto
 
@@ -290,14 +305,22 @@ En otra:
 npm run frontend
 ```
 
-Abre `http://localhost:5500`. El API queda en `http://localhost:3000`. Si cambias el puerto o la URL del API, actualiza `frontend/js/config.js`.
+Abre `http://localhost:5500`. El API queda en `http://localhost:3000`. Si cambias el puerto del API, arranca el frontend con `FRONTEND_API_BASE_URL=http://localhost:3100/api npm run frontend`.
 
 ### 7. Crear la cuenta de artista
 
-1. Regístrate desde el sitio (la cuenta se crea como `client`).
-2. En MongoDB, cambia su `role` a `artist` (o `admin`).
+En el registro elige **Soy artista** (o abre `pages/register.html?tipo=artista`). La cuenta se guarda con rol `artist`, se inicia sesión automáticamente y se abre el panel de artista. Una cuenta `admin` solo se puede crear cambiando el `role` directamente en MongoDB.
 
-No hace falta configurar ningún `_id` en el `.env`: el backend busca la cuenta con rol `artist` (si no hay, usa la de `admin`) para mostrar el perfil público y asignarle las comisiones. Si existen varias, usa la más antigua.
+El catálogo solo publica servicios asignados a una cuenta de artista o administrador. Registrarse como artista no cambia el dueño de ningún servicio.
+
+### Despliegue y actualización de una instalación existente
+
+1. **Credencial histórica:** el repositorio público conserva una URI antigua con credenciales en `1e8c7d7`. Revoca esa credencial en Atlas y configura una nueva en el gestor de secretos del entorno. Borrar el archivo actual o cambiar el historial no sustituye la rotación. La CI bloquea nuevos archivos `.env` versionados.
+2. **Servicios anteriores:** haz copia de seguridad de la base. `npm run migrate:service-owners -- correo-del-artista` inventaría los servicios sin dueño; repite con `--apply` solo si ese artista es el destinatario correcto. El comando no cambia propietarios existentes. Los servicios sin dueño quedan ocultos hasta asignarlos; las comisiones existentes conservan su artista.
+3. **Imágenes anteriores:** si instalaste Artfolio con Cloudinary y tienes entregas o referencias públicas, `npm run migrate:commission-media` las inventaría. Repite con `--apply` durante una ventana sin escrituras para convertirlas a Cloudinary autenticado, invalidar la caché pública y actualizar MongoDB sin cambiar mensajes o fechas. Conserva las credenciales de esa cuenta para abrir los archivos ya migrados; las nuevas subidas no las requieren. Revisa manualmente los enlaces de otras cuentas. Los archivos ya descargados no se pueden revocar.
+4. **Configuración:** ejecuta el backend con `NODE_ENV=production` y `npm run build && npm start`. Sirve el frontend con `NODE_ENV=production npm run frontend` y un proxy que enrute `/api` al backend, o configura `FRONTEND_API_BASE_URL=https://api.ejemplo.com/api`. En alojamiento de archivos estáticos sirve `frontend/` y monta `images/` bajo `/images`; configura el mismo proxy `/api`. Usa `/api/health` para comprobar el proceso y `/api/ready` para comprobar MongoDB.
+5. **Verificación externa:** prueba una subida en la instalación final para confirmar sus límites de tamaño y conexión a MongoDB. Las pruebas automáticas suben imágenes reales sin Cloudinary y envían un correo a un servidor SMTP local. En producción configura SMTP o Resend y verifica la entrega a una cuenta real.
+6. **GitHub:** un administrador del repositorio debe exigir PR y el check `validate` para `main` y `develop`, bloquear borrados y force-push, y activar la protección contra secretos si está disponible. Integra esta rama hacia `develop`; el PR de publicación es `develop` → `main` una vez verificados los datos y el despliegue.
 
 ### Scripts disponibles
 
@@ -307,7 +330,9 @@ No hace falta configurar ningún `_id` en el `.env`: el backend busca la cuenta 
 | `npm run build` | Compila TypeScript a `backend/dist/`. |
 | `npm start` | Ejecuta la versión compilada. |
 | `npm run frontend` | Sirve el frontend en `http://localhost:5500`. |
-| `npm run seed:services` | Crea los servicios de ejemplo. |
+| `npm run seed:services -- correo` | Crea los servicios de ejemplo para ese artista. |
+| `npm run migrate:service-owners -- correo [--apply]` | Detecta o asigna servicios antiguos sin dueño. |
+| `npm run migrate:commission-media -- [--apply]` | Detecta o migra referencias y entregas públicas de la cuenta Cloudinary configurada. |
 | `npm run cleanup:client-profile-fields` | Limpia campos profesionales antiguos de clientes. |
 | `npm test` | Pruebas de dominio e integración del API. |
 | `npm run test:coverage` | Ejecuta las pruebas y genera el reporte de cobertura. |
@@ -325,12 +350,16 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | Método | Ruta | Descripción |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Comprueba que el API responde. |
-| `POST` | `/api/users/register` | Registra un cliente. Limitado a 10 intentos por 15 minutos. |
+| `GET` | `/api/ready` | Comprueba que MongoDB responde. Devuelve 503 si no está disponible. |
+| `POST` | `/api/users/register` | Registra una cuenta. `accountType` puede ser `client` (por defecto) o `artist`; nunca `admin`. Devuelve un token para iniciar sesión. Limitado a 10 intentos por 15 minutos. |
 | `POST` | `/api/users/login` | Inicia sesión y devuelve un JWT. Limitado a 10 intentos por 15 minutos. |
-| `GET` | `/api/users/artist` | Perfil público del artista (la cuenta con rol `artist`, o `admin` si no hay artista). |
+| `POST` | `/api/users/password-reset/request` | Recibe `email`; envía el enlace si hay cuenta sin revelar su existencia en la respuesta. |
+| `POST` | `/api/users/password-reset` | Recibe `token` y `password`; el enlace de un solo uso vence a los 30 minutos. |
+| `GET` | `/api/users/artist` | Perfil público del artista principal (la cuenta `artist` o `admin` más antigua). |
+| `GET` | `/api/users/artists` | Directorio público. Con una sesión de artista solo devuelve su propio perfil. |
 | `GET` | `/api/users/:id` | Perfil público de un usuario. |
-| `GET` | `/api/services` | Servicios activos del catálogo. |
-| `GET` | `/api/services/:slug` | Detalle de un servicio. |
+| `GET` | `/api/services` | Servicios activos con dueño válido. Con `?artist=<id>` filtra por artista. Una sesión de artista solo puede consultar sus propios servicios. |
+| `GET` | `/api/services/:slug` | Detalle de un servicio. Los artistas con sesión no pueden consultar fichas ajenas aunque tengan el enlace. |
 
 ### Autenticados
 
@@ -340,21 +369,25 @@ Los identificadores que expone la API usan `id` en lugar de `_id`. Los errores s
 | `PATCH` | `/api/users/me` | Cualquiera | Actualiza el perfil propio. |
 | `POST` | `/api/users/me/avatar` | Cualquiera | Sube avatar (máx. 5 MB). |
 | `POST` | `/api/users/me/banner` | artist, admin | Sube banner (máx. 5 MB). |
-| `GET` | `/api/commissions` | Cualquiera | Cliente: las suyas. Artista: las asignadas. Admin: todas. |
-| `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. |
-| `PATCH` | `/api/commissions/:id/status` | artist, admin | El artista actualiza las asignadas; el administrador puede actualizar cualquiera. |
+| `POST` | `/api/users/me/portfolio` | artist, admin | Publica una obra con archivo o URL. |
+| `DELETE` | `/api/users/me/portfolio/:workId` | artist, admin | Quita una obra del portafolio propio. |
+| `GET` | `/api/commissions` | Cualquiera | Cliente: las suyas. Artista: las asignadas. Admin: todas. El artista recibe los enlaces a las referencias una vez aceptada la solicitud. |
+| `POST` | `/api/commissions` | client | Crea una solicitud. El precio sale de MongoDB. Acepta `referenceImages` con hasta 10 comprobantes de la ruta de subida. |
+| `POST` | `/api/commissions/references` | client | Sube hasta 10 referencias privadas (campo `images`, 5 MB por archivo) y devuelve sus comprobantes. |
+| `PATCH` | `/api/commissions/:id/status` | artist, admin | Actualiza una comisión autorizada según sus transiciones. Para completar se requiere una entrega. |
+| `POST` | `/api/commissions/:id/delivery` | artist, admin | Envía una imagen de hasta 5 MB y cambia el estado a `delivered`. Permite reemplazar la entrega mientras la comisión conserva ese estado. |
 | `GET` | `/api/services/manage` | artist, admin | Servicios editables, incluidos los inactivos. |
-| `POST` | `/api/services` | artist, admin | Crea un servicio con paquetes. |
+| `POST` | `/api/services` | artist, admin | Crea un servicio con paquetes; queda a nombre de quien lo crea. Cada artista solo ve y edita los suyos; el admin, todos. |
 | `PUT` | `/api/services/:id` | artist, admin | Actualiza un servicio. |
 | `POST` | `/api/services/images` | artist, admin | Sube imágenes del servicio. |
 
-El JWT se envía como `Authorization: Bearer <token>`. Dura siete días y no se guarda en el servidor: es *stateless*.
+El JWT se envía como `Authorization: Bearer <token>`. Dura siete días; el cambio de contraseña invalida los tokens emitidos anteriormente.
 
 ---
 
 ## Seguridad
 
-- **Contraseñas:** entre 8 y 128 caracteres, con mayúscula, minúscula y número. El backend valida también `repeatPassword`; no confía en el navegador.
+- **Contraseñas:** mínimo 8 caracteres y máximo 72 bytes UTF-8, con mayúscula, minúscula y número. Si una cuenta antigua usaba una contraseña más larga, debe restablecerla.
 - **Hash:** bcrypt con rondas configurables. `passwordHash` nunca se devuelve en las respuestas.
 - **JWT:** firmado con `JWT_SECRET`, expira en 7 días. `requireAuth` valida el token y comprueba que el usuario siga existiendo.
 - **Roles:** `requireRole` decide qué rol puede ejecutar cada ruta.
@@ -364,7 +397,8 @@ El JWT se envía como `Authorization: Bearer <token>`. Dura siete días y no se 
 - **CORS:** restringido a los orígenes de `ALLOW_ORIGIN` cuando se configura.
 - **Cuerpo JSON:** máximo 32 KB.
 - **Subidas:** máximo 5 MB por archivo; un archivo por petición para avatar o banner y hasta seis para imágenes de servicio.
-- **Secretos:** `backend/src/.env` nunca se sube a Git.
+- **Medios privados:** las referencias y entregas nuevas se guardan como privadas en MongoDB y se abren con enlaces firmados de 15 minutos para usuarios autorizados. Si un enlace vence, se renueva al recargar el panel. Las imágenes de perfiles y galerías siguen siendo públicas.
+- **Secretos:** usa `backend/src/.env.example` como plantilla y no versiones archivos rellenados.
 
 ---
 
@@ -382,7 +416,7 @@ Para medir la cobertura (el umbral del proyecto es 90%):
 TEST_MONGO_URI="mongodb://127.0.0.1:27017/artfolio_test" npm run test:coverage
 ```
 
-El reporte cubre controladores, middleware, modelos, rutas y utilidades. La suite actual supera el 99% de líneas.
+El reporte desglosa la cobertura de los archivos que ejercita la suite.
 
 Para el flujo de navegador, instala Chromium una vez:
 
@@ -391,12 +425,12 @@ npx playwright install chromium
 E2E_MONGO_URI="mongodb://127.0.0.1:27017/artfolio_e2e" npm run test:e2e
 ```
 
-`npm run test:all` ejecuta ambas suites. Si las URI no están definidas, las pruebas de integración se omiten.
+`npm run test:all` ejecuta ambas suites. Las pruebas de integración que requieren MongoDB se omiten si no defines `TEST_MONGO_URI`.
 
-GitHub Actions (`.github/workflows/ci.yml`) ejecuta en cada push a `main` y en cada pull request:
+GitHub Actions (`.github/workflows/ci.yml`) ejecuta en cada push a `main` o `develop` y en cada pull request:
 
 ```text
-npm ci → npm run build → npm audit --audit-level=high → npm test → npm run test:e2e
+npm ci → npm run build → npm audit --audit-level=high → npm run test:coverage → npm run test:e2e
 ```
 
 ---

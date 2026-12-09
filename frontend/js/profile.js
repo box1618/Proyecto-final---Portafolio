@@ -1,12 +1,20 @@
 const profileParams = new URLSearchParams(window.location.search);
 const profileId = profileParams.get("id");
-const editButton = document.getElementById("edit-profile-button");
 const manageServicesButton = document.getElementById("manage-services-button");
 const manageRequestsButton = document.getElementById("manage-requests-button");
+const managePortfolioButton = document.getElementById("manage-portfolio-button");
+if (profileId) {
+  const artistQuery = `?id=${encodeURIComponent(profileId)}`;
+  document.querySelectorAll('a[href="pages/portfolio.html"], .profile-tabs a[href="index.html"]').forEach((link) => {
+    const url = new URL(link.href);
+    url.search = artistQuery;
+    link.href = url.href;
+  });
+}
 
-if (editButton) editButton.hidden = true;
 if (manageServicesButton) manageServicesButton.hidden = true;
 if (manageRequestsButton) manageRequestsButton.hidden = true;
+if (managePortfolioButton) managePortfolioButton.hidden = true;
 
 function updateProfileAvatar(name, avatarUrl) {
   const avatar = document.getElementById("profile-avatar");
@@ -16,7 +24,7 @@ function updateProfileAvatar(name, avatarUrl) {
   }
 
   const image = document.createElement("img");
-  image.src = avatarUrl;
+  image.src = Artfolio.mediaUrl(avatarUrl);
   image.alt = "";
   avatar.replaceChildren(image);
 }
@@ -29,49 +37,52 @@ function updateProfileBanner(bannerUrl) {
     return;
   }
 
-  banner.src = bannerUrl;
+  banner.src = Artfolio.mediaUrl(bannerUrl);
   banner.hidden = false;
 }
 
 async function loadProfile() {
-  const token = Artfolio.getToken();
-  let profile = null;
-  let selfProfile = Artfolio.getStoredUser();
-
-  if (token) {
-    try {
-      selfProfile = (await Artfolio.request("/users/me")).user;
-      Artfolio.setStoredUser(selfProfile);
-    } catch (error) {
-      if (error && error.status === 401) selfProfile = null;
-      // The public fallback remains visible if the session cannot be validated.
-    }
-  }
-
+  if (!profileId) return;
+  let profile;
   try {
-    const path = profileId
-      ? `/users/${encodeURIComponent(profileId)}`
-      : "/users/artist";
-    profile = (await Artfolio.request(path)).user;
+    const self = await Artfolio.sessionUser();
+    if (self?.role === "artist" && self.id !== profileId) {
+      window.location.replace(`index.html?id=${encodeURIComponent(self.id)}`);
+      return false;
+    }
+    ({ user: profile } = await Artfolio.request(`/users/${encodeURIComponent(profileId)}`));
+    if (!Artfolio.isArtist(profile)) throw new Error("No se encontró el artista.");
   } catch {
-    profile = null;
+    document.getElementById("profile-name").textContent = "Perfil no disponible";
+    document.querySelector(".profile-actions").hidden = true;
+    return;
   }
-
-  if (!profile) return;
 
   document.getElementById("profile-name").textContent = profile.name;
-  document.getElementById("profile-handle").textContent = `@${profile.handle}`;
-  document.getElementById("profile-title").textContent = profile.artistTitle;
-  document.getElementById("profile-bio").textContent = profile.bio;
-  document.getElementById("profile-response").textContent = profile.responseTime;
+  document.title = `${profile.name} - Artfolio Studio`;
+  for (const [id, value] of Object.entries({
+    "profile-handle": profile.handle && `@${profile.handle}`,
+    "profile-title": profile.artistTitle,
+    "profile-bio": profile.bio,
+    "profile-response": profile.responseTime
+  })) {
+    const field = document.getElementById(id);
+    field.textContent = value || "";
+    field.hidden = !value;
+  }
   updateProfileAvatar(profile.name, profile.avatarUrl);
   updateProfileBanner(profile.bannerUrl);
 
-  const ownsProfile = selfProfile && profile.id === selfProfile.id;
-  const canEdit = ownsProfile && (selfProfile.role === "admin" || selfProfile.role === "artist");
-  if (editButton) editButton.hidden = !canEdit;
-  if (manageServicesButton) manageServicesButton.hidden = !canEdit;
-  if (manageRequestsButton) manageRequestsButton.hidden = !canEdit;
+  const self = await Artfolio.sessionUser().catch(() => undefined);
+  if (self === undefined || !Artfolio.canViewArtistServices(self, profile.id)) return false;
+
+  if (profile.id === self?.id && Artfolio.isArtist(self)) {
+    managePortfolioButton.hidden = false;
+    manageServicesButton.hidden = false;
+    manageRequestsButton.hidden = false;
+  }
+  document.getElementById("profile-catalog").hidden = false;
+  return true;
 }
 
-loadProfile();
+const profileReady = loadProfile();

@@ -4,95 +4,119 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Administra las comisiones que aparecen en tu perfil.">
-  <title>Gestionar comisiones - Artfolio Studio</title>
+  <title>Mis servicios - Artfolio Studio</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../css/manage-services.css">
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
   <header class="manager-header">
-    <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
-    <nav class="dashboard-nav" aria-label="Navegación de artista">
-      <a href="manage-commissions.html">Solicitudes</a>
-      <a class="active" href="manage-services.html" aria-current="page">Servicios</a>
-      <a href="edit-profile.html">Editar perfil</a>
-      <a href="../index.html">Perfil público</a>
-    </nav>
+    <a class="brand" href="manage-commissions.html" data-session-home>Artfolio <span>Studio</span></a>
+    <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="services" hidden></nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main class="manager">
     <header class="manager-intro">
       <p class="eyebrow">PANEL DE ARTISTA</p>
-      <h1>Gestionar comisiones</h1>
-      <p>Actualiza precios, reglas, imágenes y contenido. Los cambios se guardan en MongoDB y aparecen en tu perfil público.</p>
+      <h1>Mis servicios</h1>
+      <p>Gestiona las comisiones que ofreces en tu perfil público.</p>
     </header>
 
     <div class="manager-layout">
-      <section class="editor-card" aria-labelledby="editor-title">
+      <section class="editor-card service-editor" aria-labelledby="editor-title">
         <div class="card-heading">
           <div>
-            <p class="eyebrow">EDITOR</p>
-            <h2 id="editor-title">Agregar un servicio</h2>
+            <p class="eyebrow">CATÁLOGO DE COMISIONES</p>
+            <h2 id="editor-title" tabindex="-1">Nuevo servicio</h2>
           </div>
-          <button id="new-service-button" class="secondary-button" type="button">Nuevo</button>
+          <button id="cancel-edit-button" class="secondary-button" type="button" hidden>Cancelar edición</button>
         </div>
 
-        <form id="service-form">
+        <ol class="editor-steps" aria-label="Pasos del servicio">
+          <li><button type="button" data-editor-step="0" aria-current="step"><span>1</span> Ficha</button></li>
+          <li><button type="button" data-editor-step="1"><span>2</span> Paquetes</button></li>
+          <li><button type="button" data-editor-step="2"><span>3</span> Visibilidad</button></li>
+        </ol>
+
+        <form id="service-form" novalidate>
           <input id="service-id" type="hidden">
-          <div class="field-grid">
-            <label>
-              Identificador URL
-              <input id="service-slug" name="slug" placeholder="ej. retrato-digital" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxlength="60" required>
-              <small>Usa letras minúsculas, números y guiones; no se puede cambiar después.</small>
-            </label>
-            <label>
-              Categoría
-              <input id="service-category" name="category" maxlength="60" placeholder="ej. Ilustración" required>
-            </label>
-          </div>
-          <label>
-            Título del servicio
-            <input id="service-title" name="title" maxlength="120" required>
-          </label>
-          <label>
-            Descripción
-            <textarea id="service-description" name="description" maxlength="2000" rows="4" required></textarea>
-          </label>
-          <label>
-            Reglas y condiciones <span class="optional">(una regla por línea)</span>
-            <textarea id="service-rules" name="rules" maxlength="6000" rows="4" placeholder="Ej. Incluye hasta dos rondas de revisión"></textarea>
-          </label>
-
-          <fieldset class="image-field">
-            <legend>Imágenes de la ficha</legend>
-            <label class="upload-control">
-              <span>Subir a Cloudinary (máximo 6 imágenes, 5 MB cada una)</span>
-              <input id="service-images" type="file" accept="image/*" multiple>
-            </label>
-            <div id="image-list" class="image-list" aria-live="polite"></div>
+          <fieldset class="editor-step">
+            <legend class="visually-hidden">Ficha</legend>
+            <h3 tabindex="-1">Qué ofreces</h3>
+            <p class="editor-hint">Describe la comisión. En el siguiente paso podrás definir variantes y precios.</p>
+            <div class="editor-fields">
+              <label for="service-title">Título del servicio
+                <input id="service-title" name="title" maxlength="120" placeholder="Ej. Retrato digital por encargo" required>
+              </label>
+              <label for="service-category">Categoría
+                <input id="service-category" name="category" maxlength="60" placeholder="Ej. Ilustración" required>
+              </label>
+              <label for="service-description">Descripción
+                <textarea id="service-description" name="description" maxlength="2000" rows="4" placeholder="¿Qué tipo de obra puede encargarte el cliente?" required></textarea>
+              </label>
+              <details class="editor-options">
+                <summary>Imágenes y condiciones <span class="optional">(opcional)</span></summary>
+                <label class="upload-control">
+                  <span>Subir imágenes · Hasta 6, de 5 MB cada una</span>
+                  <input id="service-images" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+                </label>
+                <div id="image-list" class="image-list" aria-live="polite"></div>
+                <label for="service-rules">Reglas y condiciones
+                  <small>Escribe hasta 20 reglas, una por línea.</small>
+                  <textarea id="service-rules" name="rules" maxlength="6000" rows="3" placeholder="Ej. Incluye hasta dos rondas de revisión"></textarea>
+                </label>
+              </details>
+            </div>
           </fieldset>
 
-          <fieldset class="package-field">
-            <legend>Paquetes y precios</legend>
+          <fieldset class="editor-step" hidden>
+            <legend class="visually-hidden">Paquetes</legend>
+            <h3 tabindex="-1">Qué puede elegir el cliente</h3>
+            <p class="editor-hint">Empieza con un paquete. Si ofreces distintos alcances, añade hasta cinco opciones.</p>
             <div id="package-list" class="package-list"></div>
-            <button id="add-package-button" class="secondary-button" type="button">Agregar paquete</button>
+            <div class="package-tools">
+              <button id="add-package-button" class="secondary-button" type="button">Agregar otro paquete</button>
+              <span id="package-count" class="editor-hint" role="status"></span>
+            </div>
           </fieldset>
 
-          <div class="field-grid compact-grid">
-            <label>
-              Orden en el perfil
-              <input id="service-order" type="number" min="-1000" max="10000" step="1" value="0" required>
-            </label>
-            <label class="active-control">
-              <input id="service-active" type="checkbox" checked>
-              Mostrar en el perfil público
-            </label>
-          </div>
+          <fieldset class="editor-step" hidden>
+            <legend class="visually-hidden">Visibilidad</legend>
+            <h3 tabindex="-1">Revisa antes de guardar</h3>
+            <div class="publication-summary">
+              <strong id="review-title"></strong>
+              <span id="review-category"></span>
+              <ul id="review-packages"></ul>
+            </div>
+            <fieldset class="publication-options">
+              <legend>¿Quién puede verlo?</legend>
+              <label><input id="service-active" name="visibility" type="radio" value="public" checked>
+                <span><strong>Mostrar en mi perfil</strong><small>Los clientes podrán solicitar la comisión.</small></span>
+              </label>
+              <label><input id="service-hidden" name="visibility" type="radio" value="hidden">
+                <span><strong>Guardar oculto</strong><small>Puedes editarlo y publicarlo más adelante.</small></span>
+              </label>
+            </fieldset>
+            <details class="editor-options" id="service-settings">
+              <summary>Dirección y orden en el perfil</summary>
+              <div class="field-grid">
+                <label for="service-slug">Dirección del servicio
+                  <input id="service-slug" name="slug" placeholder="ej. retrato-digital" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxlength="60" required>
+                  <small>Se genera desde el título y se fija al guardar por primera vez.</small>
+                </label>
+                <label for="service-order">Orden en el perfil
+                  <input id="service-order" type="number" min="-1000" max="10000" step="1" value="0" required>
+                  <small>Los números más bajos aparecen primero.</small>
+                </label>
+              </div>
+            </details>
+          </fieldset>
 
           <div class="form-actions">
-            <button class="save-button" type="submit">Guardar servicio</button>
-            <button class="secondary-button" type="button" id="cancel-edit-button">Limpiar</button>
+            <button class="secondary-button" type="button" id="previous-service-step" hidden>Atrás</button>
+            <button class="primary-button" type="button" id="next-service-step">Continuar a paquetes</button>
+            <button class="primary-button save-button" type="submit" hidden>Publicar servicio</button>
           </div>
           <p id="editor-status" class="status-message" role="status" hidden></p>
         </form>
@@ -100,7 +124,10 @@
 
       <aside class="list-card" aria-labelledby="list-title">
         <p class="eyebrow">CATÁLOGO</p>
-        <h2 id="list-title">Tus servicios</h2>
+        <div class="service-list-heading">
+          <h2 id="list-title">Tus servicios</h2>
+          <button id="new-service-button" class="secondary-button" type="button">Nuevo servicio</button>
+        </div>
         <p class="list-description">Desactiva un servicio para ocultarlo sin borrar el historial de órdenes.</p>
         <p id="list-status" class="status-message" role="status">Cargando servicios...</p>
         <div id="service-list" class="service-list"></div>

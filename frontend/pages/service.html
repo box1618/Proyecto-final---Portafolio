@@ -11,16 +11,16 @@
 </head>
 <body data-base="../">
   <header class="service-header">
-    <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
+    <a class="brand" href="../index.html" data-session-home>Artfolio <span>Studio</span></a>
     <nav class="service-header-nav" aria-label="Navegación de la comisión">
-      <a class="back-link" href="../index.html">← Volver a comisiones</a>
+      <a class="back-link" href="home.html#works" data-service-back>← Volver a comisiones</a>
       <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
     </nav>
   </header>
 
   <main class="service-page">
     <nav class="breadcrumbs" aria-label="Ruta de navegación">
-      <a href="../index.html">Comisiones</a><span aria-hidden="true">/</span><span id="breadcrumb-title">Detalles</span>
+      <a href="home.html#works" data-service-back>Comisiones</a><span aria-hidden="true">/</span><span id="breadcrumb-title">Detalles</span>
     </nav>
     <p id="service-status" class="service-status" role="status">Cargando servicio...</p>
     <div id="service-content" class="service-layout" hidden>
@@ -44,9 +44,24 @@
         <div id="package-options" class="package-options" role="group" aria-label="Paquetes disponibles"></div>
         <section id="selected-package" class="selected-package" aria-live="polite"></section>
         <p id="request-session-note" class="request-session-note" hidden></p>
-        <form id="commission-form">
+        <a id="manage-service-link" class="back-link" href="manage-services.html" hidden>Gestionar servicios</a>
+        <form id="commission-form" hidden>
           <label for="commission-message">Cuéntale al artista sobre tu idea</label>
           <textarea id="commission-message" maxlength="1800" rows="5" placeholder="Describe tu proyecto, referencias y cualquier detalle importante." required></textarea>
+
+          <div class="reference-field">
+            <div class="reference-heading">
+              <label for="commission-references">Imágenes de referencia <span class="reference-optional">(opcional)</span></label>
+              <span class="reference-count" id="reference-count" aria-live="polite">0 / 10</span>
+            </div>
+            <label class="reference-drop" id="reference-drop" for="commission-references">
+              <span class="reference-drop-title" id="reference-drop-title">+ Añadir imágenes</span>
+              <small>Arrastra aquí o haz clic · JPG, PNG, WebP o GIF · máx. 5 MB cada una</small>
+            </label>
+            <input id="commission-references" class="reference-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+            <ul class="reference-previews" id="reference-previews" aria-label="Imágenes de referencia seleccionadas"></ul>
+            <p class="reference-hint">El artista podrá descargarlas cuando acepte tu solicitud.</p>
+          </div>
           <button id="submit-commission" class="request-button" type="submit">Solicitar comisión</button>
           <p id="request-status" class="request-status" role="status" hidden></p>
         </form>

@@ -3,46 +3,50 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Explora y solicita comisiones de concept art, dibujo renderizado y animación de Artfolio Studio.">
-  <title>Comisiones - Artfolio Studio</title>
+  <meta name="description" content="Explora el perfil, el portafolio y los servicios del artista.">
+  <title>Perfil de artista - Artfolio Studio</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/theme.js"></script>
+  <script>
+    if (!new URLSearchParams(location.search).get("id")) {
+      location.replace(location.hash === "#commission-list" ? "pages/home.html#works" : "pages/home.html");
+    }
+  </script>
 </head>
 <body data-base="">
   <header class="navbar">
-    <a class="logo" href="index.html">Artfolio <span>Studio</span></a>
-    <nav class="nav-links" aria-label="Navegación principal">
-      <a class="active" href="index.html" aria-current="page">Comisiones</a>
-      <a href="pages/portfolio.html">Portafolio</a>
-      <a href="index.html#about">Sobre mí</a>
+    <a class="logo" href="index.html" data-session-home>Artfolio <span>Studio</span></a>
+    <nav class="nav-links" aria-label="Navegación principal" data-public-nav>
+      <a href="pages/home.html">Artistas</a>
+      <a href="#about">Sobre el artista</a>
     </nav>
+    <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="public" hidden></nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main>
-    <section class="profile-cover" aria-label="Artfolio Studio, concept art y arte digital">
+    <section class="profile-cover" aria-label="Portada del artista">
       <img class="profile-banner-image" id="profile-banner-image" alt="" hidden>
-      <span class="cover-caption">CONCEPT ART · DIBUJO RENDERIZADO · ANIMACIÓN</span>
     </section>
 
     <section class="profile-shell" aria-label="Perfil de artista">
-      <aside class="profile-card">
+      <aside class="profile-card" id="about">
         <div class="profile-avatar" id="profile-avatar" aria-hidden="true">AR</div>
-        <h1><span id="profile-name">Alex Rivera</span> <span class="verified" aria-label="Perfil verificado">✓</span></h1>
-        <p class="handle" id="profile-handle">@artfoliostudio</p>
-        <p class="artist-type" id="profile-title">Artista digital / concept artist</p>
-        <p class="profile-bio" id="profile-bio">Diseño mundos, personajes y escenas para historias que merecen ser recordadas.</p>
+        <h1 id="profile-name" role="status">Cargando perfil…</h1>
+        <p class="handle" id="profile-handle" hidden></p>
+        <p class="artist-type" id="profile-title" hidden></p>
+        <p class="profile-bio" id="profile-bio" hidden></p>
         <div class="profile-actions">
           <a class="follow-button" href="pages/portfolio.html">Ver trabajos</a>
-          <a class="edit-profile-button" id="edit-profile-button" href="pages/edit-profile.html" hidden>Editar perfil</a>
-          <a class="edit-profile-button" id="manage-services-button" href="pages/manage-services.html" hidden>Gestionar comisiones</a>
+          <a class="edit-profile-button" id="manage-portfolio-button" href="pages/manage-portfolio.html" hidden>Mi portafolio</a>
+          <a class="edit-profile-button" id="manage-services-button" href="pages/manage-services.html" hidden>Mis servicios</a>
           <a class="edit-profile-button" id="manage-requests-button" href="pages/manage-commissions.html" hidden>Solicitudes recibidas</a>
         </div>
-        <p class="profile-note"><i class="fa-regular fa-comment-dots"></i> <span id="profile-response">Respondo mensajes en 1-2 días hábiles</span></p>
+        <p class="profile-note" id="profile-response" hidden></p>
       </aside>
 
-      <div class="profile-main">
+      <div class="profile-main" id="profile-catalog" hidden>
         <nav class="profile-tabs" aria-label="Secciones del perfil">
           <a class="selected" href="index.html" aria-current="page">Comisiones <span id="service-count">0</span></a>
           <a href="pages/portfolio.html">Portafolio</a>
@@ -56,14 +60,6 @@
       </div>
     </section>
 
-    <section class="about-strip" id="about">
-      <div>
-        <span class="eyebrow">TRABAJEMOS JUNTOS</span>
-        <h2>¿Tienes una idea en mente?</h2>
-        <p>Cuéntame sobre tu proyecto y encontraremos el servicio y alcance que mejor se adapte.</p>
-      </div>
-      <a href="#commission-list" class="primary-button">Explorar comisiones <i class="fa-solid fa-arrow-right"></i></a>
-    </section>
   </main>
 
   <footer class="footer">

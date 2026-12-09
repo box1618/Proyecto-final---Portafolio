@@ -14,6 +14,7 @@ interface ServicePackageSource {
 
 interface ServiceListingSource {
   _id: MongoId;
+  artistId?: MongoId | null;
   slug: string;
   category: string;
   title: string;
@@ -35,6 +36,7 @@ interface ServiceListingSource {
 export function toServiceDto(service: ServiceListingSource) {
   return {
     id: String(service._id),
+    artistId: service.artistId ? String(service.artistId) : null,
     slug: service.slug,
     category: service.category,
     title: service.title,
