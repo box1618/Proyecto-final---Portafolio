@@ -4,6 +4,7 @@ import { discardPrivateImage, uploadPrivateImage } from '../utils/privateCommiss
 import { referenceReceipt } from '../utils/referenceImages';
 import { discardPublicImage, uploadPublicImage } from '../utils/publicMedia';
 
+//esta funcion sube varias imagenes una por una y si alguna falla borra las que ya se subieron
 function uploadImageBatch(
   store: (buffer: Buffer, owner: string) => Promise<string>,
   discard: (image: string) => Promise<void>,
@@ -17,7 +18,7 @@ function uploadImageBatch(
 
     const images: string[] = [];
     try {
-      // Procesar una imagen a la vez evita decodificar todo el lote en memoria.
+      //procesar una imagen a la vez evita decodificar todo el lote en memoria
       for (const file of files) images.push(await store(file.buffer, res.locals.userId));
     } catch (error) {
       await Promise.all(images.map(discard));

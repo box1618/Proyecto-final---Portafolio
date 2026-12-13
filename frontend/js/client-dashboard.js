@@ -10,6 +10,7 @@ let commissions = [];
 let currentFilter = "all";
 let clientProfile = null;
 
+//esta funcion muestra la foto del cliente o sus iniciales si no tiene
 function updateClientAvatar(name, avatarUrl) {
   const image = document.querySelector("#client-avatar-image");
   document.querySelector("#client-avatar-initials").textContent = Artfolio.getInitials(name) || "C";
@@ -22,6 +23,7 @@ function updateClientAvatar(name, avatarUrl) {
   }
 }
 
+//esta funcion abre o cierra la seccion para editar el perfil del cliente
 function toggleClientProfile(forceOpen) {
   const shouldOpen = forceOpen === undefined ? clientProfileSection.hidden : forceOpen;
   clientProfileSection.hidden = !shouldOpen;
@@ -41,6 +43,7 @@ function toggleClientProfile(forceOpen) {
   clientProfileStatus.hidden = true;
 }
 
+//esta funcion llena los datos del cliente en la pagina y en el formulario
 function renderClientProfile(user) {
   clientProfile = user;
   document.querySelector("#client-name").textContent = user.name;
@@ -54,6 +57,7 @@ function renderClientProfile(user) {
   editClientProfileButton.disabled = false;
 }
 
+//esta funcion crea el boton ver ticket de cada solicitud
 function createTicketButton(commission) {
   const button = document.createElement("button");
   button.type = "button";
@@ -79,6 +83,7 @@ function createTicketButton(commission) {
   return button;
 }
 
+//esta funcion pinta las solicitudes del cliente segun el filtro elegido
 function renderOrders() {
   ordersList.replaceChildren();
   const visibleOrders = commissions.filter((commission) => {
@@ -116,6 +121,7 @@ function renderOrders() {
   });
 }
 
+//esta funcion cambia el filtro de las solicitudes y las vuelve a pintar
 function updateFilter(filter) {
   currentFilter = filter;
   filterButtons.forEach((button) => {
@@ -126,6 +132,7 @@ function updateFilter(filter) {
   renderOrders();
 }
 
+//esta funcion carga el perfil y las solicitudes del cliente al abrir el panel
 async function loadClientDashboard() {
   if (!Artfolio.getToken()) {
     Artfolio.goToLogin("client-dashboard.html");
@@ -246,7 +253,7 @@ avatarFileInput.addEventListener("change", async () => {
   }
 });
 
-// Conserva los enlaces anteriores que abren directamente la edición.
+//esta funcion abre la edicion del perfil si la url trae #editar-perfil (enlaces viejos)
 function openEditorFromHash() {
   if (window.location.hash !== "#editar-perfil" || !clientProfile) return;
   toggleClientProfile(true);

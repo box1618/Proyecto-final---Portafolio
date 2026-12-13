@@ -5,6 +5,7 @@ import { MEDIA_ID, privateMediaSignature } from '../utils/mongoMedia';
 
 const router = Router();
 
+//esta funcion busca la imagen en mongodb y la manda al navegador con su cache correspondiente
 async function sendImage(res: Response, id: string, visibility: 'public' | 'private', download = false) {
   if (!MEDIA_ID.test(id)) return res.sendStatus(404);
   const media = await MediaImageModel.findOne({ _id: id, visibility }).select('format data');

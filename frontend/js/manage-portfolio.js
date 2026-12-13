@@ -1,4 +1,4 @@
-// Panel de artista: agregar y quitar obras del portafolio público.
+//panel de artista: agregar y quitar obras del portafolio público
 const workForm = document.querySelector("#work-form");
 const editorStatus = document.querySelector("#editor-status");
 const listStatus = document.querySelector("#list-status");
@@ -12,6 +12,7 @@ let works = [];
 let submitting = false;
 let previewObjectUrl;
 
+//esta funcion muestra la vista previa de la obra antes de subirla
 function showPreview(url) {
   if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
   previewObjectUrl = url?.startsWith("blob:") ? url : undefined;
@@ -32,10 +33,12 @@ function showPreview(url) {
   preview.classList.add("visible");
 }
 
+//esta funcion regresa el archivo de imagen elegido o null
 function selectedFile() {
   return (imageInput.files || [])[0] || null;
 }
 
+//esta funcion pinta la lista de obras del portafolio con su boton para quitar
 function renderWorks() {
   workList.replaceChildren();
   if (!works.length) {
@@ -74,6 +77,7 @@ function renderWorks() {
   });
 }
 
+//esta funcion quita una obra del portafolio despues de confirmar
 async function removeWork(work, button) {
   if (!window.confirm(`¿Quitar «${work.title}» del portafolio?`)) return;
 
@@ -93,6 +97,7 @@ async function removeWork(work, button) {
   }
 }
 
+//esta funcion revisa que haya sesion de artista y carga sus obras
 async function authorizeArtist() {
   if (!Artfolio.getToken()) {
     Artfolio.goToLogin("manage-portfolio.html");
@@ -191,6 +196,7 @@ workForm.addEventListener("submit", async (event) => {
   }
 });
 
+//esta funcion arranca la pagina: revisa permisos y pinta las obras
 (async () => {
   try {
     if (!(await authorizeArtist())) return;

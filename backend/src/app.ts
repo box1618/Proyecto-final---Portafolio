@@ -14,7 +14,7 @@ loadEnv();
 const app = express();
 app.set('trust proxy', getTrustedProxyHops());
 
-// En producción, el proxy del mismo origen no necesita CORS.
+//en producción, el proxy del mismo origen no necesita CORS
 const allowOrigin = getAllowOrigin();
 const corsOptions = allowOrigin
   ? { origin: allowOrigin.split(',').map((origin) => origin.trim()).filter(Boolean) }

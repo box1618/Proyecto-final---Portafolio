@@ -9,6 +9,7 @@ const MAX_IMAGE_PIXELS = 20_000_000;
 const FORMATS = ['jpeg', 'png', 'webp', 'gif'] as const;
 export const MEDIA_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
+//esta funcion revisa la imagen con sharp, le quita los metadatos y la guarda en mongodb
 export async function saveMongoImage(buffer: Buffer, visibility: 'public' | 'private') {
   let image: { data: Buffer; info: sharp.OutputInfo };
   try {
@@ -18,7 +19,7 @@ export async function saveMongoImage(buffer: Buffer, visibility: 'public' | 'pri
         width * (pageHeight ?? height) * pages > MAX_IMAGE_PIXELS) {
       throw new Error('Formato o dimensiones no compatibles.');
     }
-    // Volver a codificar verifica el contenido y descarta metadatos como la ubicación.
+    //volver a codificar verifica el contenido y descarta metadatos como la ubicación
     if (pages === 1) decoded.autoOrient();
     image = await decoded.toBuffer({ resolveWithObject: true });
   } catch {
@@ -34,12 +35,14 @@ export async function saveMongoImage(buffer: Buffer, visibility: 'public' | 'pri
   return { id, format };
 }
 
+//esta funcion firma con hmac el enlace de una imagen privada para que no se pueda falsificar
 export function privateMediaSignature(id: string, expires: number, download: boolean) {
   return createHmac('sha256', getJwtSecret())
     .update(`private-media:${id}:${expires}:${Number(download)}`)
     .digest();
 }
 
+//esta funcion arma el enlace firmado de una imagen privada que vence en 15 minutos
 export function mongoPrivateUrl(id: string, download: boolean): string {
   const expires = Math.floor(Date.now() / 1000) + 15 * 60;
   const signature = privateMediaSignature(id, expires, download).toString('hex');

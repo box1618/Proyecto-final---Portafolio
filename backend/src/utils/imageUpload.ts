@@ -3,10 +3,7 @@ import multer from 'multer';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-/**
- * Recibe hasta `maxFiles` imágenes en el campo `images` (5 MB cada una) y
- * responde 400 con un mensaje claro si algún archivo no es válido.
- */
+//esta funcion recibe varias imagenes en el campo images (5 mb cada una) y responde 400 si alguna no es valida
 export function imageArrayUpload(maxFiles: number): RequestHandler {
   const upload = multer({
     storage: multer.memoryStorage(),

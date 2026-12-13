@@ -5,20 +5,20 @@ import { canResolvePrivateImage, privateImageUrl } from './privateCommissionMedi
 export const MAX_REFERENCE_IMAGES = 10;
 export const REFERENCE_IMAGE_FOLDER = 'artfolio/references';
 
-/** Estados en los que el artista ya aceptó la comisión y puede descargar las referencias. */
+//estados en los que el artista ya aceptó la comisión y puede descargar las referencias
 const UNLOCKED_STATUSES = ['accepted', 'in_progress', 'delivered', 'completed'];
 
+//esta funcion firma con hmac una imagen de referencia
 function referenceSignature(asset: string) {
   return createHmac('sha256', getJwtSecret()).update(`commission-reference:${asset}`).digest();
 }
 
+//esta funcion arma el recibo firmado que recibe el cliente al subir una referencia
 export function referenceReceipt(asset: string): string {
   return `${asset}:${referenceSignature(asset).toString('hex')}`;
 }
 
-/**
- * Una referencia nueva debe ser un identificador privado emitido para el cliente.
- */
+//esta funcion valida los recibos de las referencias: maximo 10, firmados y del mismo cliente
 export function parseReferenceImages(value: unknown, clientId: string): { value: string[] } | { error: string } {
   if (value === undefined || value === null) return { value: [] };
   if (!Array.isArray(value)) return { error: 'Las imágenes de referencia no son válidas.' };
@@ -45,10 +45,8 @@ export function parseReferenceImages(value: unknown, clientId: string): { value:
   return { value: [...assets] };
 }
 
-/**
- * El cliente siempre ve sus referencias. El artista (o admin) solo recibe las
- * URLs cuando la comisión ya fue aceptada; antes solo ve cuántas hay.
- */
+//esta funcion decide si se muestran las referencias: el cliente siempre las ve
+//y el artista solo cuando ya acepto la comision, antes solo ve cuantas son
 export function withReferenceAccess<T extends { status: string; referenceImages?: string[] }>(
   commission: T,
   role: string

@@ -2,6 +2,7 @@ const catalogList = document.querySelector("#commission-list");
 const catalogStatus = document.querySelector("#catalog-status");
 const categoryNav = document.querySelector("#category-nav");
 
+//esta funcion convierte el nombre de la categoria en un id para los enlaces del menu
 function categoryAnchorId(category) {
   return category
     .normalize("NFD")
@@ -11,6 +12,7 @@ function categoryAnchorId(category) {
     .replace(/^-|-$/g, "");
 }
 
+//esta funcion crea un elemento html con su clase y su texto
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -18,6 +20,7 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+//esta funcion elige uno de los 4 fondos decorativos segun el texto
 function toneFor(text) {
   const value = String(text || "");
   let hash = 0;
@@ -27,6 +30,7 @@ function toneFor(text) {
   return (hash % 4) + 1;
 }
 
+//esta funcion crea la tarjeta de un servicio con imagen, precio minimo y dias de entrega
 function createServiceCard(service) {
   const card = document.createElement("a");
   card.className = "commission-card";
@@ -72,6 +76,7 @@ function createServiceCard(service) {
   return card;
 }
 
+//esta funcion pinta los servicios del artista agrupados por categoria
 function renderCatalog(services) {
   catalogList.replaceChildren();
   categoryNav.replaceChildren();
@@ -108,6 +113,7 @@ function renderCatalog(services) {
   });
 }
 
+//esta funcion pide los servicios del artista a la api y los pinta
 async function loadCatalog() {
   const artistId = new URLSearchParams(window.location.search).get("id");
   if (!artistId || !await profileReady) return;

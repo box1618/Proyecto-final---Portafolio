@@ -28,11 +28,7 @@ interface ServiceListingSource {
   updatedAt?: Date;
 }
 
-/**
- * Converts a service listing document into the public API shape.
- * The database exposes `_id`; the API exposes `id` at every level so the
- * frontend never needs to know how MongoDB stores identifiers.
- */
+//esta funcion convierte un servicio de mongodb al formato de la api (id en vez de _id en todos los niveles)
 export function toServiceDto(service: ServiceListingSource) {
   return {
     id: String(service._id),
@@ -58,10 +54,7 @@ export function toServiceDto(service: ServiceListingSource) {
   };
 }
 
-/**
- * Converts any MongoDB document into the public API shape by renaming `_id`
- * to `id` and dropping Mongoose's internal `__v` version field.
- */
+//esta funcion convierte una comision al formato de la api cambiando _id por id y quitando __v
 export function toCommissionDto<T extends { _id: MongoId }>(commission: T) {
   const { _id, __v, ...rest } = commission as T & { __v?: unknown };
   return { id: String(_id), ...rest };

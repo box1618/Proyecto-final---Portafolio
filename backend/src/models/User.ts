@@ -44,7 +44,7 @@ const userSchema = new Schema<IUser>({
   name: { type: String, required: true, trim: true, maxlength: 50 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
   role: { type: String, enum: ['client', 'artist', 'admin'], default: 'client' },
-  // select: false evita que el hash se lea por accidente; el login lo pide explícitamente.
+  //select: false evita que el hash se lea por accidente; el login lo pide explícitamente
   passwordHash: { type: String, required: true, select: false },
   sessionVersion: { type: Number, default: 0, select: false },
   passwordResetHash: { type: String, select: false, index: { sparse: true } },

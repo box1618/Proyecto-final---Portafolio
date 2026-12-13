@@ -16,6 +16,7 @@ if (manageServicesButton) manageServicesButton.hidden = true;
 if (manageRequestsButton) manageRequestsButton.hidden = true;
 if (managePortfolioButton) managePortfolioButton.hidden = true;
 
+//esta funcion muestra la foto del artista o sus iniciales
 function updateProfileAvatar(name, avatarUrl) {
   const avatar = document.getElementById("profile-avatar");
   if (!avatarUrl) {
@@ -29,6 +30,7 @@ function updateProfileAvatar(name, avatarUrl) {
   avatar.replaceChildren(image);
 }
 
+//esta funcion muestra el banner del artista si tiene
 function updateProfileBanner(bannerUrl) {
   const banner = document.getElementById("profile-banner-image");
   if (!bannerUrl) {
@@ -41,6 +43,7 @@ function updateProfileBanner(bannerUrl) {
   banner.hidden = false;
 }
 
+//esta funcion carga el perfil del artista de la url y muestra sus botones si es su propia pagina
 async function loadProfile() {
   if (!profileId) return;
   let profile;

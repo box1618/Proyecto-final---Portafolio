@@ -1,6 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-// Cada imagen ocupa su propio documento. El máximo de 5 MB queda por debajo del límite BSON de 16 MB.
+//cada imagen ocupa su propio documento, el maximo de 5 MB queda por debajo del limite de 16 MB de mongodb
 const mediaImageSchema = new Schema({
   _id: { type: String, required: true },
   data: { type: Buffer, required: true },
