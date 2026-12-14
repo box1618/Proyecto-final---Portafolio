@@ -446,3 +446,83 @@ body.auth-page {
 
   .birth-date-grid input:last-child { grid-column: 1 / -1; }
 }
+
+/* ---------- Tipo de cuenta en el registro ---------- */
+
+.account-type {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+}
+
+.account-type legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.account-option {
+  position: relative;
+  cursor: pointer;
+}
+
+/* El radio queda oculto visualmente pero sigue siendo accesible con teclado. */
+.account-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.account-option-body {
+  display: grid;
+  height: 100%;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.account-option-body i {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.account-option-body strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.account-option-body small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.account-option:hover .account-option-body { border-color: var(--accent); }
+
+.account-option input:checked + .account-option-body {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.account-option input:checked + .account-option-body i { color: var(--accent); }
+
+.account-option input:focus-visible + .account-option-body {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .account-type { grid-template-columns: 1fr; }
+}

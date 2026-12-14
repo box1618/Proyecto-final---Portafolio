@@ -3,6 +3,7 @@ const status = document.getElementById("edit-profile-status");
 const avatarFileInput = document.getElementById("edit-avatar-file");
 const bannerFileInput = document.getElementById("edit-banner-file");
 
+//esta funcion muestra la foto de perfil o las iniciales
 function updateAvatar(name, avatarUrl) {
   const avatar = document.getElementById("edit-avatar");
   if (!avatarUrl) {
@@ -11,11 +12,12 @@ function updateAvatar(name, avatarUrl) {
   }
 
   const image = document.createElement("img");
-  image.src = avatarUrl;
+  image.src = Artfolio.mediaUrl(avatarUrl);
   image.alt = "";
   avatar.replaceChildren(image);
 }
 
+//esta funcion muestra la vista previa del banner
 function updateBanner(bannerUrl) {
   const preview = document.getElementById("edit-banner-preview");
   if (!bannerUrl) {
@@ -24,10 +26,11 @@ function updateBanner(bannerUrl) {
     return;
   }
 
-  preview.src = bannerUrl;
+  preview.src = Artfolio.mediaUrl(bannerUrl);
   preview.hidden = false;
 }
 
+//esta funcion manda al login si la sesion ya no es valida
 function handleSessionError(error) {
   if (error && error.status === 401) {
     Artfolio.goToLogin("edit-profile.html");
@@ -36,6 +39,7 @@ function handleSessionError(error) {
   return false;
 }
 
+//esta funcion carga el perfil del artista en el formulario (los clientes se van a su panel)
 async function loadEditableProfile() {
   if (!Artfolio.getToken()) {
     Artfolio.goToLogin("edit-profile.html");
@@ -46,7 +50,7 @@ async function loadEditableProfile() {
     const result = await Artfolio.request("/users/me");
     const profile = result.user;
     if (!Artfolio.isArtist(profile)) {
-      // Los clientes editan su perfil desde su propio panel.
+      //los clientes editan su perfil desde su propio panel
       window.location.replace("client-dashboard.html");
       return;
     }
@@ -90,7 +94,7 @@ form.addEventListener("submit", async (event) => {
       method: "PATCH",
       body: payload
     });
-    Artfolio.setStoredUser(result.user);
+    Artfolio.updateSessionProfile(result.user);
     Artfolio.showStatus(status, "Perfil actualizado.", "success");
     updateAvatar(result.user.name, result.user.avatarUrl);
   } catch (error) {
@@ -105,6 +109,7 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+//esta funcion sube la foto de perfil o el banner y actualiza la vista previa
 async function uploadProfileImage(input, formField, endpoint, responseField, label, onUploaded) {
   const file = input.files && input.files[0];
   if (!file) return;
@@ -124,6 +129,8 @@ async function uploadProfileImage(input, formField, endpoint, responseField, lab
       throw new Error(`El servidor no devolvió la URL de ${label}.`);
     }
     onUploaded(imageUrl);
+    const user = Artfolio.getStoredUser();
+    if (user) Artfolio.updateSessionProfile({ ...user, [responseField]: imageUrl });
     Artfolio.showStatus(
       status,
       formField === "avatar" ? "Foto de perfil actualizada." : "Banner actualizado.",

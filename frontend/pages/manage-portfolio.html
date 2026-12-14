@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Administra las obras que aparecen en tu portafolio público.">
+  <title>Gestionar portafolio - Artfolio Studio</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/manage-services.css">
+  <link rel="stylesheet" href="../css/manage-portfolio.css">
+  <script src="../js/theme.js"></script>
+</head>
+<body data-base="../">
+  <header class="manager-header">
+    <a class="brand" href="manage-commissions.html" data-session-home>Artfolio <span>Studio</span></a>
+    <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="portfolio" hidden></nav>
+    <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
+  </header>
+
+  <main class="manager">
+    <header class="manager-intro">
+      <p class="eyebrow">PANEL DE ARTISTA</p>
+      <h1>Mi portafolio</h1>
+      <p>Publica obras en tu galería o visita la <a href="portfolio.html" id="view-public-portfolio">vista pública</a>.</p>
+    </header>
+
+    <div class="manager-layout">
+      <section class="editor-card" aria-labelledby="editor-title">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">NUEVA OBRA</p>
+            <h2 id="editor-title">Colgar una obra</h2>
+          </div>
+        </div>
+
+        <form id="work-form">
+          <div class="field-grid">
+            <label>
+              Título de la obra
+              <input id="work-title" name="title" maxlength="100" placeholder="ej. Guardián del abismo" required>
+            </label>
+            <label>
+              Categoría
+              <input id="work-category" name="category" maxlength="60" placeholder="ej. Personajes" required>
+            </label>
+          </div>
+          <div class="field-grid">
+            <label>
+              Año <span class="optional">(opcional)</span>
+              <input id="work-year" name="year" maxlength="20" placeholder="2026">
+            </label>
+            <label>
+              Técnica o autoría <span class="optional">(opcional)</span>
+              <input id="work-medium" name="medium" maxlength="80" placeholder="Óleo sobre lienzo">
+            </label>
+          </div>
+          <label>
+            Descripción <span class="optional">(opcional)</span>
+            <textarea id="work-description" name="description" maxlength="500" rows="3" placeholder="Una línea sobre la idea, la técnica o el proceso."></textarea>
+          </label>
+
+          <fieldset class="image-field">
+            <legend>Imagen de la obra</legend>
+            <label class="upload-control">
+              <span>Subir una imagen (JPG, PNG, WebP o GIF; máximo 5 MB)</span>
+              <input id="work-image" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+            </label>
+            <label class="url-control">
+              <span>o pega una URL de imagen</span>
+              <input id="work-image-url" type="text" inputmode="url" maxlength="500" placeholder="https://… o /images/…">
+            </label>
+            <p class="field-hint">Si subes un archivo, se usará ese. Si no, se usará la URL.</p>
+            <div class="work-preview" id="work-preview" aria-live="polite"></div>
+          </fieldset>
+
+          <div class="form-actions">
+            <button class="save-button" id="work-submit" type="submit" disabled>Agregar al portafolio</button>
+            <button class="secondary-button" type="reset">Limpiar</button>
+          </div>
+          <p id="editor-status" class="status-message" role="status" hidden></p>
+        </form>
+      </section>
+
+      <aside class="list-card" aria-labelledby="list-title">
+        <p class="eyebrow">GALERÍA</p>
+        <h2 id="list-title">Tus obras</h2>
+        <p class="list-description">Quita una obra para ocultarla del portafolio público. Esta acción no se puede deshacer.</p>
+        <p id="list-status" class="status-message" role="status">Cargando obras…</p>
+        <div id="work-list" class="work-list"></div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/session-ui.js"></script>
+  <script src="../js/manage-portfolio.js"></script>
+</body>
+</html>

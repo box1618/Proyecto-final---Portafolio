@@ -3,72 +3,48 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Portafolio de concept art, dibujo renderizado y animación de Artfolio Studio.">
+  <meta name="description" content="Portafolio de obras de Artfolio Studio, presentadas como piezas colgadas en una galería.">
   <title>Portafolio - Artfolio Studio</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/portfolio.css">
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
   <header class="navbar">
-    <a class="logo" href="../index.html">Artfolio <span>Studio</span></a>
-    <nav class="nav-links" aria-label="Navegación principal">
-      <a href="../index.html">Comisiones</a>
-      <a class="active" href="portfolio.html" aria-current="page">Portafolio</a>
-      <a href="../index.html#about">Sobre mí</a>
+    <a class="logo" href="../index.html" data-session-home>Artfolio <span>Studio</span></a>
+    <nav class="nav-links" aria-label="Navegación principal" data-public-nav>
+      <a href="home.html">Artistas</a>
+      <a href="home.html#artists" data-portfolio-about hidden>Sobre el artista</a>
     </nav>
+    <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="public" hidden></nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
   <main class="portfolio-page">
     <nav class="profile-tabs" aria-label="Secciones del perfil">
-      <a href="../index.html">Comisiones</a>
+      <a href="home.html#works" data-portfolio-commissions hidden>Comisiones</a>
       <a class="selected" href="portfolio.html" aria-current="page">Portafolio</a>
     </nav>
+
     <section class="portfolio-intro">
-      <span class="eyebrow">SELECCIÓN DE PROYECTOS</span>
-      <h1>Portafolio</h1>
-      <p>Una muestra de mundos, personajes y movimiento. Selecciona una categoría para conocer los servicios relacionados.</p>
+      <p class="eyebrow">GALERÍA</p>
+      <h1>Portafolio <em id="portfolio-artist"></em></h1>
+      <p>
+        Recorre una selección de obras presentadas con marcos victorianos y luz de galería.
+      </p>
+      <div class="portfolio-intro-footer">
+        <span class="portfolio-count" id="portfolio-count">Cargando obras…</span>
+        <a class="portfolio-manage-link" id="manage-portfolio-link" href="manage-portfolio.html" hidden>
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Agregar o quitar obras
+        </a>
+      </div>
     </section>
-    <section class="portfolio-grid" aria-label="Proyectos destacados">
-      <a class="portfolio-work" href="service.html?slug=concept-art">
-        <div class="work-art concept-art-preview" aria-hidden="true"></div>
-        <div class="work-copy">
-          <div>
-            <h2>Neo-Kyoto: distrito sumergido</h2>
-            <p>Entornos · Desarrollo visual</p>
-          </div>
-          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-        </div>
-      </a>
-      <a class="portfolio-work" href="service.html?slug=dibujo-renderizado">
-        <div class="work-art three-d-preview" aria-hidden="true"></div>
-        <div class="work-copy">
-          <div>
-            <h2>Aura: guardián del abismo</h2>
-            <p>Personajes · Dibujo renderizado</p>
-          </div>
-          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-        </div>
-      </a>
-      <a class="portfolio-work" href="service.html?slug=animacion-2d">
-        <div class="work-art animation-preview" aria-hidden="true"></div>
-        <div class="work-copy">
-          <div>
-            <h2>Secuencia de combate</h2>
-            <p>Acción · Animación frame a frame</p>
-          </div>
-          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-        </div>
-      </a>
-    </section>
-    <div class="portfolio-cta">
-      <p>¿Te gustaría crear algo juntos?</p>
-      <a class="primary-button" href="../index.html">
-        Explorar comisiones
-        <i class="fa-solid fa-arrow-right"></i>
-      </a>
-    </div>
+
+    <p id="portfolio-status" class="portfolio-status" role="status">Cargando portafolio…</p>
+
+    <section class="gallery-grid" id="portfolio-gallery" aria-label="Obras del portafolio"></section>
+
   </main>
 
   <footer class="footer">
@@ -79,5 +55,6 @@
   <script src="../js/config.js"></script>
   <script src="../js/api.js"></script>
   <script src="../js/session-ui.js"></script>
+  <script src="../js/portfolio.js"></script>
 </body>
 </html>

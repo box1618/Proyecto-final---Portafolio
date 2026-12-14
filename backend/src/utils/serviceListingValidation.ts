@@ -22,12 +22,15 @@ export type ServiceListingValidation =
   | { value: ServiceListingInput }
   | { error: string };
 
+//esta funcion revisa que el valor sea un objeto normal y no un arreglo
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
+//esta funcion revisa que la direccion de una imagen del servicio sea valida
 function validImageUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false;
+  if (/^\/api\/media\/public\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)) return true;
   if (/^\/images\/[a-zA-Z0-9._/-]+$/.test(value)) return true;
   try {
     return new URL(value).protocol === 'https:';
@@ -36,6 +39,7 @@ function validImageUrl(value: unknown): value is string {
   }
 }
 
+//esta funcion valida todo el formulario de un servicio: textos, reglas, imagenes y paquetes
 export function validateServiceListingInput(
   body: unknown,
   requireSlug: boolean
@@ -59,7 +63,7 @@ export function validateServiceListingInput(
     return { error: 'Las reglas deben ser una lista de hasta 20 textos de máximo 300 caracteres.' };
   }
   if (!Array.isArray(body.images) || body.images.length > 6 || !body.images.every(validImageUrl)) {
-    return { error: 'Las imágenes deben ser hasta 6 URLs HTTPS válidas.' };
+    return { error: 'Agrega hasta 6 imágenes válidas.' };
   }
   if (!Array.isArray(body.packages) || body.packages.length < 1 || body.packages.length > 5) {
     return { error: 'Agrega entre 1 y 5 paquetes al servicio.' };

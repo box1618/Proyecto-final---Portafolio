@@ -2,6 +2,7 @@ import app from './app';
 import { connectDB } from './conf/dbConnection';
 import { loadEnv, validateEnv } from './conf/env';
 
+//esta funcion carga el .env, valida la configuracion, se conecta a mongodb y prende el servidor
 async function startServer(): Promise<void> {
   loadEnv();
   const { port } = validateEnv();

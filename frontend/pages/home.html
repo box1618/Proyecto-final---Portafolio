@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Descubre artistas y comisiones abiertas en Artfolio Studio.">
+  <title>Explorar artistas - Artfolio Studio</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/home.css">
+  <script src="../js/theme.js"></script>
+</head>
+<body data-base="../">
+  <header class="navbar">
+    <a class="logo" href="home.html">Artfolio <span>Studio</span></a>
+    <nav class="nav-links" aria-label="Navegación principal">
+      <a class="active" href="home.html" aria-current="page">Artistas</a>
+      <a href="#works" id="home-services-link">Comisiones</a>
+    </nav>
+    <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
+  </header>
+
+  <main class="home">
+    <section class="home-hero">
+      <div>
+        <p class="eyebrow">EXPLORAR</p>
+        <p class="home-hello" id="home-greeting" hidden></p>
+        <h1>Encuentra a tu <em>próximo artista.</em></h1>
+        <p class="muted">Recorre los perfiles, mira sus trabajos y elige la comisión que encaje con tu idea.</p>
+      </div>
+      <label class="home-search">
+        <span class="visually-hidden">Buscar artistas o comisiones</span>
+        <input id="home-search" type="search" placeholder="Buscar artista, estilo o comisión…" autocomplete="off">
+      </label>
+    </section>
+
+    <section class="home-section" id="artists" aria-labelledby="artists-title">
+      <div class="home-section-heading">
+        <div>
+          <p class="eyebrow">COMUNIDAD</p>
+          <h2 id="artists-title">Artistas disponibles</h2>
+        </div>
+        <span class="home-count" id="artists-count"></span>
+      </div>
+      <div class="artist-grid" id="artist-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="home-section" id="works" aria-labelledby="works-title">
+      <div class="home-section-heading">
+        <div>
+          <p class="eyebrow">ABIERTAS AHORA</p>
+          <h2 id="works-title">Comisiones abiertas</h2>
+        </div>
+        <span class="home-count" id="works-count"></span>
+      </div>
+      <div class="category-chips" id="category-chips" role="group" aria-label="Filtrar por categoría"></div>
+      <div class="work-grid" id="work-grid" aria-live="polite"></div>
+    </section>
+
+    <p class="home-status" id="home-status" role="status">Cargando artistas…</p>
+  </main>
+
+  <footer class="footer">
+    <a class="logo" href="home.html">Artfolio <span>Studio</span></a>
+    <a href="legal.html">Términos y privacidad</a>
+    <p>© 2026 Artfolio Studio</p>
+  </footer>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/session-ui.js"></script>
+  <script src="../js/home.js"></script>
+</body>
+</html>

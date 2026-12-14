@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60">
+  <defs>
+    <linearGradient id="gilt" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff0b5"/>
+      <stop offset=".45" stop-color="#b7843b"/>
+      <stop offset=".68" stop-color="#f2cf81"/>
+      <stop offset="1" stop-color="#72461f"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#gilt)" stroke="#503019" stroke-width="1.5" d="M3 57C2 39 8 31 19 23 7 29 3 24 5 17 7 13 12 12 15 15 11 6 21 1 26 9 26 12 24 14 22 13 32 4 43 2 57 3 46 12 35 16 25 18 41 15 40 30 31 30 25 29 26 23 30 23 21 21 15 37 18 47 12 44 12 37 13 32 9 39 9 50 3 57Z"/>
+  <path fill="none" stroke="#ffe5a3" stroke-linecap="round" d="M7 47C10 22 24 12 47 7M19 25C25 20 31 18 35 23"/>
+</svg>

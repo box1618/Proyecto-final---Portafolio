@@ -2,6 +2,7 @@ const catalogList = document.querySelector("#commission-list");
 const catalogStatus = document.querySelector("#catalog-status");
 const categoryNav = document.querySelector("#category-nav");
 
+//esta funcion convierte el nombre de la categoria en un id para los enlaces del menu
 function categoryAnchorId(category) {
   return category
     .normalize("NFD")
@@ -11,6 +12,7 @@ function categoryAnchorId(category) {
     .replace(/^-|-$/g, "");
 }
 
+//esta funcion crea un elemento html con su clase y su texto
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -18,6 +20,7 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+//esta funcion elige uno de los 4 fondos decorativos segun el texto
 function toneFor(text) {
   const value = String(text || "");
   let hash = 0;
@@ -27,6 +30,7 @@ function toneFor(text) {
   return (hash % 4) + 1;
 }
 
+//esta funcion crea la tarjeta de un servicio con imagen, precio minimo y dias de entrega
 function createServiceCard(service) {
   const card = document.createElement("a");
   card.className = "commission-card";
@@ -36,7 +40,7 @@ function createServiceCard(service) {
   art.setAttribute("aria-hidden", "true");
   if (service.images[0]) {
     const image = document.createElement("img");
-    image.src = service.images[0];
+    image.src = Artfolio.mediaUrl(service.images[0]);
     image.alt = "";
     image.loading = "lazy";
     art.append(image);
@@ -72,10 +76,18 @@ function createServiceCard(service) {
   return card;
 }
 
+//esta funcion pinta los servicios del artista agrupados por categoria
 function renderCatalog(services) {
   catalogList.replaceChildren();
   categoryNav.replaceChildren();
   document.querySelector("#service-count").textContent = String(services.length);
+  categoryNav.hidden = !services.length;
+  if (!services.length) {
+    catalogStatus.textContent = "Este artista todavía no tiene comisiones abiertas.";
+    catalogStatus.hidden = false;
+    catalogList.append(catalogStatus);
+    return;
+  }
 
   const groups = new Map();
   services.forEach((service) => {
@@ -99,14 +111,14 @@ function renderCatalog(services) {
     items.forEach((service) => group.append(createServiceCard(service)));
     catalogList.append(group);
   });
-
-  catalogStatus.hidden = services.length > 0;
-  if (services.length === 0) catalogStatus.textContent = "Todavía no hay comisiones disponibles.";
 }
 
+//esta funcion pide los servicios del artista a la api y los pinta
 async function loadCatalog() {
+  const artistId = new URLSearchParams(window.location.search).get("id");
+  if (!artistId || !await profileReady) return;
   try {
-    const result = await Artfolio.request("/services");
+    const result = await Artfolio.request(`/services?artist=${encodeURIComponent(artistId)}`);
     if (!Array.isArray(result.services)) throw new Error("La respuesta del catálogo no es válida.");
     renderCatalog(result.services);
   } catch (error) {

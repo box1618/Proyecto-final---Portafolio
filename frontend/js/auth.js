@@ -1,7 +1,7 @@
 const authForm = document.querySelector("[data-auth-form]");
 const authStatus = document.querySelector("#auth-status");
 const authParams = new URLSearchParams(window.location.search);
-const RETURN_PATH = /^(?:client-dashboard\.html|edit-profile\.html|service\.html|manage-commissions\.html|manage-services\.html)(?:\?.*)?$/;
+const RETURN_PATH = /^(?:home\.html|client-dashboard\.html|edit-profile\.html|service\.html|manage-commissions\.html|manage-services\.html)(?:\?.*)?$/;
 const returnPath = validReturnPath();
 const authSwitch = document.querySelector("[data-auth-switch]");
 
@@ -11,15 +11,17 @@ if (authSwitch && returnPath) {
   authSwitch.href = href.href;
 }
 
+//esta funcion revisa que la pagina a la que se regresa despues del login este permitida
 function validReturnPath() {
   const returnTo = authParams.get("returnTo");
   return returnTo && RETURN_PATH.test(returnTo) ? returnTo : null;
 }
 
+//esta funcion decide a donde mandar al usuario despues de entrar segun su rol
 function destinationFor(user) {
   const returnTo = returnPath;
   if (returnTo) {
-    if (user.role === "client" && /^(?:client-dashboard\.html|service\.html)/.test(returnTo)) {
+    if (user.role === "client" && /^(?:home\.html|client-dashboard\.html|service\.html)/.test(returnTo)) {
       return returnTo;
     }
     if (Artfolio.isArtist(user) && /^(?:manage-|edit-profile\.html|service\.html)/.test(returnTo)) {
@@ -29,6 +31,7 @@ function destinationFor(user) {
   return Artfolio.dashboardPath(user);
 }
 
+//esta funcion conecta los botones del ojito para mostrar u ocultar la contraseña
 function wirePasswordToggles() {
   authForm.querySelectorAll(".password-toggle").forEach((button) => {
     const input = button.parentElement.querySelector("input");
@@ -43,12 +46,14 @@ function wirePasswordToggles() {
   });
 }
 
+//esta funcion conecta el medidor de seguridad de la contraseña del registro
 function wirePasswordStrength() {
   const passwordInput = authForm.querySelector("#password");
   const bars = authForm.querySelectorAll(".strength-bars .bar");
   const label = document.querySelector("#strength-label");
   if (!passwordInput || !bars.length) return;
 
+  //esta funcion calcula que tan segura es la contraseña y pinta las barras
   const update = () => {
     const value = passwordInput.value;
     let score = 0;
@@ -71,18 +76,6 @@ function wirePasswordStrength() {
   update();
 }
 
-function wireForgotPassword() {
-  const forgot = document.querySelector("#forgot-password");
-  if (!forgot) return;
-  forgot.addEventListener("click", () => {
-    Artfolio.showStatus(
-      authStatus,
-      "La recuperación automática aún no está activa. Escribe a hola@artfolio.studio desde tu correo registrado y restablecemos tu acceso.",
-      ""
-    );
-  });
-}
-
 if (Artfolio.consumeSessionExpired()) {
   Artfolio.showStatus(authStatus, "Tu sesión expiró. Inicia sesión de nuevo para continuar.", "error");
 } else if (authForm.dataset.authForm === "login" && authParams.get("registered") === "1") {
@@ -91,7 +84,6 @@ if (Artfolio.consumeSessionExpired()) {
 
 wirePasswordToggles();
 wirePasswordStrength();
-wireForgotPassword();
 
 if (Artfolio.getToken()) {
   Artfolio.request("/users/me")
@@ -99,11 +91,17 @@ if (Artfolio.getToken()) {
       if (result.user) window.location.replace(destinationFor(result.user));
     })
     .catch((error) => {
-      // A stale token is cleared by the API helper; the form stays usable.
+      //si el token ya no sirve api.js lo borra y el formulario sigue funcionando
       if (error && error.expired && authStatus.hidden && Artfolio.consumeSessionExpired()) {
         Artfolio.showStatus(authStatus, "Tu sesión expiró. Inicia sesión de nuevo para continuar.", "error");
       }
     });
+}
+
+//register.html?tipo=artista deja preseleccionada la cuenta de artista
+if (authForm.dataset.authForm === "register" && authParams.get("tipo") === "artista") {
+  const artistOption = authForm.querySelector('input[name="accountType"][value="artist"]');
+  if (artistOption) artistOption.checked = true;
 }
 
 authForm.addEventListener("submit", async (event) => {
@@ -113,6 +111,10 @@ authForm.addEventListener("submit", async (event) => {
   const mode = authForm.dataset.authForm;
   const email = authForm.querySelector("#email").value.trim();
   const password = authForm.querySelector("#password").value;
+  if (new TextEncoder().encode(password).length > 72) {
+    Artfolio.showStatus(authStatus, "La contraseña no puede superar 72 bytes. Si usabas una más larga, restablécela.");
+    return;
+  }
   const payload = { email, password };
 
   if (mode === "register") {
@@ -129,6 +131,7 @@ authForm.addEventListener("submit", async (event) => {
     const year = authForm.querySelector("#birth-year").value;
     payload.name = authForm.querySelector("#username").value.trim();
     payload.birthDate = `${year}-${month}-${day}`;
+    payload.accountType = authForm.querySelector('input[name="accountType"]:checked')?.value || "client";
   }
 
   const submitButton = authForm.querySelector('button[type="submit"]');
@@ -143,9 +146,9 @@ authForm.addEventListener("submit", async (event) => {
     });
 
     if (mode === "register") {
-      const params = new URLSearchParams({ registered: "1" });
-      if (returnPath) params.set("returnTo", returnPath);
-      window.location.assign(`login.html?${params}`);
+      //el registro ya devuelve un token: se abre la sesión y se va al panel del rol elegido
+      Artfolio.setToken(result.token, false, result.user);
+      window.location.assign(destinationFor(result.user || {}));
       return;
     }
 

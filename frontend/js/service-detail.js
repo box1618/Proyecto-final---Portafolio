@@ -4,12 +4,115 @@ const detailContent = document.querySelector("#service-content");
 const packageOptions = document.querySelector("#package-options");
 const requestStatus = document.querySelector("#request-status");
 const requestButton = document.querySelector("#submit-commission");
+const commissionForm = document.querySelector("#commission-form");
 const sessionNote = document.querySelector("#request-session-note");
 const requestDescription = document.querySelector("#commission-message");
+const referenceInput = document.querySelector("#commission-references");
+const referenceDrop = document.querySelector("#reference-drop");
+const referencePreviews = document.querySelector("#reference-previews");
 let currentService = null;
 let selectedPackage = null;
 let submitting = false;
+let serviceViewer = null;
 
+//---------- imagenes de referencia (max. 10, 5 MB cada una) ----------
+const MAX_REFERENCES = 10;
+const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
+const REFERENCE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+let referenceFiles = [];
+
+//esta funcion pinta las miniaturas de las imagenes de referencia y el contador
+function renderReferences() {
+  referencePreviews.replaceChildren();
+  referenceFiles.forEach((reference, index) => {
+    const item = document.createElement("li");
+    const image = document.createElement("img");
+    image.src = reference.url;
+    image.alt = reference.file.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "reference-remove";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Quitar ${reference.file.name}`);
+    remove.addEventListener("click", () => {
+      URL.revokeObjectURL(reference.url);
+      referenceFiles.splice(index, 1);
+      renderReferences();
+    });
+    item.append(image, remove);
+    referencePreviews.append(item);
+  });
+
+  const signedIn = Boolean(Artfolio.getToken());
+  const full = referenceFiles.length >= MAX_REFERENCES;
+  document.querySelector("#reference-count").textContent = `${referenceFiles.length} / ${MAX_REFERENCES}`;
+  document.querySelector("#reference-drop-title").textContent = !signedIn
+    ? "Inicia sesión para adjuntar imágenes"
+    : full
+      ? "Llegaste al máximo de 10 imágenes"
+      : "+ Añadir imágenes";
+  referenceInput.disabled = !signedIn || full;
+  referenceDrop.classList.toggle("disabled", referenceInput.disabled);
+}
+
+//esta funcion agrega imagenes de referencia revisando el maximo de 10, el tipo y los 5 mb
+function addReferenceFiles(fileList) {
+  let problem = "";
+  for (const file of fileList) {
+    if (referenceFiles.length >= MAX_REFERENCES) {
+      problem = `Puedes adjuntar máximo ${MAX_REFERENCES} imágenes.`;
+      break;
+    }
+    if (!REFERENCE_TYPES.includes(file.type)) {
+      problem = `"${file.name}" no es una imagen JPG, PNG, WebP o GIF.`;
+      continue;
+    }
+    if (file.size > MAX_REFERENCE_BYTES) {
+      problem = `"${file.name}" pesa más de 5 MB.`;
+      continue;
+    }
+    referenceFiles.push({ file, url: URL.createObjectURL(file) });
+  }
+  renderReferences();
+  if (problem) Artfolio.showStatus(requestStatus, problem, "error");
+  else requestStatus.hidden = true;
+}
+
+//esta funcion quita todas las imagenes de referencia elegidas
+function clearReferences() {
+  referenceFiles.forEach((reference) => URL.revokeObjectURL(reference.url));
+  referenceFiles = [];
+  renderReferences();
+}
+
+//esta funcion sube las imagenes de referencia y regresa sus recibos
+async function uploadReferences() {
+  if (!referenceFiles.length) return [];
+  const formData = new FormData();
+  referenceFiles.forEach((reference) => formData.append("images", reference.file));
+  const result = await Artfolio.request("/commissions/references", { method: "POST", body: formData });
+  if (!Array.isArray(result.images)) throw new Error("El servidor no devolvió las imágenes subidas.");
+  return result.images;
+}
+
+referenceInput.addEventListener("change", () => {
+  addReferenceFiles(referenceInput.files);
+  referenceInput.value = "";
+});
+
+["dragenter", "dragover"].forEach((type) => referenceDrop.addEventListener(type, (event) => {
+  event.preventDefault();
+  if (!referenceInput.disabled) referenceDrop.classList.add("dragging");
+}));
+["dragleave", "drop"].forEach((type) => referenceDrop.addEventListener(type, (event) => {
+  event.preventDefault();
+  referenceDrop.classList.remove("dragging");
+}));
+referenceDrop.addEventListener("drop", (event) => {
+  if (!referenceInput.disabled && event.dataTransfer) addReferenceFiles(event.dataTransfer.files);
+});
+
+//esta funcion elige uno de los 4 fondos decorativos segun el texto
 function toneFor(text) {
   const value = String(text || "");
   let hash = 0;
@@ -19,7 +122,12 @@ function toneFor(text) {
   return (hash % 4) + 1;
 }
 
+//esta funcion muestra el formulario solo a clientes y cambia el boton si no hay sesion
 function updateRequestAccess() {
+  const canRequest = !Artfolio.isArtist(serviceViewer);
+  commissionForm.hidden = !canRequest;
+  document.querySelector("#manage-service-link").hidden = canRequest;
+  if (!canRequest) return;
   const signedIn = Boolean(Artfolio.getToken());
   requestButton.formNoValidate = !signedIn;
   requestButton.textContent = signedIn ? "Solicitar comisión" : "Iniciar sesión y solicitar";
@@ -27,12 +135,15 @@ function updateRequestAccess() {
   sessionNote.textContent = signedIn
     ? ""
     : "Necesitas una cuenta para enviar tu solicitud. Te llevaremos al acceso y volveremos a esta ficha.";
+  renderReferences();
 }
 
+//esta funcion arma la llave para guardar el borrador de ese servicio
 function draftKey(slug) {
   return `artfolioCommissionDraft:${slug}`;
 }
 
+//esta funcion guarda el paquete y la idea escrita para no perderlos al iniciar sesion
 function saveDraft() {
   if (!currentService || !selectedPackage) return;
   sessionStorage.setItem(draftKey(currentService.slug), JSON.stringify({
@@ -41,6 +152,7 @@ function saveDraft() {
   }));
 }
 
+//esta funcion recupera el borrador guardado al regresar del login
 function restoreDraft(service) {
   const key = draftKey(service.slug);
   const saved = sessionStorage.getItem(key);
@@ -52,15 +164,17 @@ function restoreDraft(service) {
     if (savedPackage) selectPackage(savedPackage);
     if (typeof draft?.description === "string") requestDescription.value = draft.description;
   } catch {
-    // An unreadable draft should not prevent the service from loading.
+    //si el borrador esta dañado no debe impedir que cargue el servicio
   }
 }
 
+//esta funcion guarda el borrador y manda al login para poder solicitar
 function signInToContinue() {
   saveDraft();
   Artfolio.goToLogin(`service.html?slug=${encodeURIComponent(currentService.slug)}`);
 }
 
+//esta funcion marca el paquete elegido y muestra su precio, lo que incluye y la entrega
 function selectPackage(packageData) {
   selectedPackage = packageData;
   packageOptions.querySelectorAll(".package-choice").forEach((button) => {
@@ -90,6 +204,7 @@ function selectPackage(packageData) {
   summary.append(priceRow, details);
 }
 
+//esta funcion pinta el servicio: galeria, descripcion, reglas y paquetes
 function renderService(service) {
   currentService = service;
   document.title = `${service.title} - Artfolio Studio`;
@@ -111,7 +226,7 @@ function renderService(service) {
   thumbnails.replaceChildren();
 
   if (service.images.length) {
-    mainImage.src = service.images[0];
+    mainImage.src = Artfolio.mediaUrl(service.images[0]);
     mainImage.alt = `${service.title} - imagen de muestra`;
     mainImage.hidden = false;
     service.images.forEach((url, index) => {
@@ -120,11 +235,11 @@ function renderService(service) {
       button.type = "button";
       button.setAttribute("aria-label", `Ver imagen ${index + 1}`);
       const image = document.createElement("img");
-      image.src = url;
+      image.src = Artfolio.mediaUrl(url);
       image.alt = "";
       button.append(image);
       button.addEventListener("click", () => {
-        mainImage.src = url;
+        mainImage.src = Artfolio.mediaUrl(url);
         mainImage.alt = `${service.title} - imagen ${index + 1}`;
         thumbnails.querySelectorAll(".thumbnail-button").forEach((item) => item.classList.remove("selected"));
         button.classList.add("selected");
@@ -170,12 +285,20 @@ function renderService(service) {
   updateRequestAccess();
 }
 
+//esta funcion carga el servicio de la url y revisa quien lo esta viendo
 async function loadService() {
   if (!detailSlug) {
     Artfolio.showStatus(detailStatus, "No se indicó qué servicio consultar.", "error");
     return;
   }
   try {
+    serviceViewer = await Artfolio.sessionUser();
+    if (Artfolio.isArtist(serviceViewer)) {
+      document.querySelectorAll("[data-service-back]").forEach((link) => {
+        link.href = "manage-services.html";
+        link.textContent = "Mis servicios";
+      });
+    }
     const result = await Artfolio.request(`/services/${encodeURIComponent(detailSlug)}`);
     if (!result.service || !Array.isArray(result.service.packages) || !result.service.packages.length) {
       throw new Error("Los datos del servicio están incompletos.");
@@ -190,10 +313,10 @@ async function loadService() {
   }
 }
 
-document.querySelector("#commission-form").addEventListener("submit", async (event) => {
+commissionForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  if (submitting || !currentService || !selectedPackage) return;
+  if (submitting || commissionForm.hidden || !currentService || !selectedPackage) return;
 
   if (!Artfolio.getToken()) {
     signInToContinue();
@@ -203,22 +326,47 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
 
   submitting = true;
   requestButton.disabled = true;
-  Artfolio.showStatus(requestStatus, "Enviando solicitud...", "");
   try {
+    if (referenceFiles.length) {
+      Artfolio.showStatus(requestStatus, `Subiendo ${referenceFiles.length} imagen(es) de referencia...`, "");
+    }
+    const referenceImages = await uploadReferences();
+    Artfolio.showStatus(requestStatus, "Enviando solicitud...", "");
     const result = await Artfolio.request("/commissions", {
       method: "POST",
       body: {
         listingId: currentService.id,
         packageId: selectedPackage.id,
-        description: requestDescription.value.trim()
+        description: requestDescription.value.trim(),
+        referenceImages
       }
     });
+    const attached = referenceImages.length
+      ? ` Adjuntaste ${referenceImages.length} imagen(es) de referencia.`
+      : "";
     Artfolio.showStatus(
       requestStatus,
-      `Solicitud enviada. Presupuesto: ${Artfolio.formatPrice(result.commission.budget)}.`,
+      `Solicitud enviada. Total: ${Artfolio.formatPrice(result.commission.budget)}.${attached}`,
       "success"
     );
+    const created = result.commission;
+    const client = serviceViewer || Artfolio.getStoredUser() || {};
+    ArtfolioTicket.open({
+      id: created.id,
+      requestedAt: created.requestedAt,
+      status: created.status,
+      clientName: client.name,
+      clientEmail: client.email,
+      artistName: created.artist?.name,
+      serviceName: created.serviceName || currentService.title,
+      packageName: created.packageName || selectedPackage.name,
+      packageDescription: created.packageDescription || selectedPackage.description,
+      deliveryDays: created.packageDeliveryDays || selectedPackage.deliveryDays,
+      referenceCount: created.referenceImageCount,
+      total: created.budget
+    }, { dashboardHref: "client-dashboard.html" });
     form.reset();
+    clearReferences();
   } catch (error) {
     if (error && error.status === 401) {
       signInToContinue();
@@ -236,5 +384,4 @@ document.querySelector("#commission-form").addEventListener("submit", async (eve
 });
 
 window.addEventListener("artfolio:shared-session-change", saveDraft);
-updateRequestAccess();
 void loadService();

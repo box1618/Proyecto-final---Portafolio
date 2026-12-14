@@ -2,8 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
@@ -23,14 +26,22 @@ jobs:
       E2E_MONGO_URI: mongodb://127.0.0.1:27017/artfolio_e2e
       CI: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - name: Rechazar archivos de entorno versionados
+        shell: bash
+        run: |
+          tracked=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '\.example$' || true)
+          if [[ -n "$tracked" ]]; then
+            printf 'Archivos de entorno no permitidos:\n%s\n' "$tracked"
+            exit 1
+          fi
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run build
       - run: npm audit --audit-level=high
-      - run: npm test
+      - run: npm run test:coverage
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
