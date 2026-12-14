@@ -83,6 +83,7 @@
   padding: 20px 0 30px;
 }
 
+/* Obra colgada: clavo, alambre y marco. */
 .gallery-piece {
   display: flex;
   flex-direction: column;
@@ -112,6 +113,7 @@
   opacity: .7;
 }
 
+/* Marco victoriano y luz de la galería. */
 .gallery-frame {
   position: relative;
   width: 100%;
@@ -159,6 +161,7 @@
 .gallery-ornament:nth-of-type(3) { top: auto; bottom: -3px; transform: scaleY(-1); }
 .gallery-ornament:nth-of-type(4) { top: auto; right: -3px; bottom: -3px; left: auto; transform: scale(-1); }
 
+/* Placa con el título, el año y la técnica. */
 .gallery-plaque {
   display: grid;
   gap: 4px;
@@ -203,7 +206,7 @@
   max-width: 100%;
 }
 
-/* Estado vacío */
+/* Estado vacío cuando el artista aún no publica obras. */
 .gallery-empty {
   grid-column: 1 / -1;
   max-width: 480px;
@@ -228,12 +231,14 @@
   line-height: 1.6;
 }
 
+/* Adaptación a móviles. */
 @media (max-width: 720px) {
   .portfolio-page { padding: 28px 16px 64px; }
   .portfolio-intro { padding: 32px 0 26px; }
   .gallery-plaque strong { font-size: 18px; }
 }
 
+/* Respeta la preferencia de movimiento reducido. */
 @media (prefers-reduced-motion: reduce) {
   .gallery-frame { transition: none; }
   .gallery-piece:hover .gallery-frame { transform: none; }

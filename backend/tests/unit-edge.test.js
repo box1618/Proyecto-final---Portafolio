@@ -1,3 +1,4 @@
+// Pruebas de casos límite de utilidades, middleware y serializadores.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const jwt = require("jsonwebtoken");
@@ -22,8 +23,10 @@ const { uploadServiceImages } = require("../dist/controllers/serviceImage.contro
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || "unit-test-secret-with-at-least-32-characters";
 
+// Genera identificadores válidos de MongoDB para las pruebas.
 const objectId = () => new mongoose.Types.ObjectId().toString();
 
+// Crea una respuesta mínima de Express para inspeccionar el resultado.
 function createResponse() {
   return {
     statusCode: null,
@@ -40,6 +43,7 @@ function createResponse() {
   };
 }
 
+// Aplica variables de entorno temporales y las restaura al terminar.
 async function withEnv(variables, callback) {
   const previous = {};
   for (const [key, value] of Object.entries(variables)) {
@@ -57,6 +61,7 @@ async function withEnv(variables, callback) {
   }
 }
 
+// Reemplaza un método estático del modelo y devuelve cómo restaurarlo.
 function stubStatic(model, method, implementation) {
   const original = model[method];
   model[method] = implementation;
@@ -65,6 +70,7 @@ function stubStatic(model, method, implementation) {
   };
 }
 
+// Servicio válido reutilizado por varias pruebas.
 const validListing = () => ({
   slug: "unit-listing",
   category: "Illustration",
@@ -83,6 +89,7 @@ const validListing = () => ({
   displayOrder: 0
 });
 
+// Configuración, errores y serializadores.
 test("environment helpers cover required and optional values", async () => {
   await withEnv({ MONGO_URI: "mongodb://127.0.0.1:27017/unit" }, () => {
     assert.equal(getMongoUri(), "mongodb://127.0.0.1:27017/unit");
@@ -206,6 +213,7 @@ test("serializers expose id and drop internal MongoDB fields", () => {
   assert.equal("__v" in commission, false);
 });
 
+// Validación del catálogo de servicios.
 test("service listing validation rejects malformed input", () => {
   for (const body of [null, [], "text"]) {
     assert.equal("error" in validateServiceListingInput(body, true), true);
@@ -260,6 +268,7 @@ test("service listing validation rejects malformed input", () => {
   assert.equal(withoutSlug.value.active, true);
 });
 
+// Utilidades de autenticación y datos personales.
 test("email and birth date helpers reject invalid values", () => {
   assert.equal(isValidEmail("artist@example.test"), true);
   assert.equal(isValidEmail("not-an-email"), false);
@@ -286,6 +295,7 @@ test("JWT verification fails closed without a secret or with a string payload", 
   });
 });
 
+// Controlador de usuarios.
 test("user controller rejects invalid registration and login payloads", async () => {
   const invalidRegistrationBodies = [
     [],
@@ -373,6 +383,7 @@ test("registration surfaces duplicate keys as a conflict", async () => {
   }
 });
 
+// Controlador de comisiones.
 test("commission controller rejects invalid payloads before touching the database", async () => {
   const invalidBodies = [
     [],
@@ -438,6 +449,7 @@ test("studio artist profile is resolved from the account role", async () => {
 
 test("commission creation reports a missing listing, package and artist", async () => {
   const body = { listingId: objectId(), packageId: objectId(), description: "Valid" };
+  // Ejecuta la creación de una comisión con el cuerpo indicado.
   const createWith = async () => {
     const response = createResponse();
     response.locals = { userId: objectId() };
@@ -509,6 +521,7 @@ test("commission status updates validate input and ownership", async () => {
   }
 });
 
+// Controlador de servicios.
 test("service controller validates input and duplicate identifiers", async () => {
   let response = createResponse();
   await serviceController.createService({ body: {} }, response);
@@ -561,6 +574,7 @@ test("service controller validates input and duplicate identifiers", async () =>
   }
 });
 
+// Carga de imágenes de perfil y de servicios.
 test("profile avatar controller handles configuration, missing files and Cloudinary failures", async () => {
   const originalUploadStream = cloudinary.uploader.upload_stream;
   try {
@@ -611,6 +625,7 @@ test("profile avatar controller handles configuration, missing files and Cloudin
 
 test("service image controller handles configuration, empty files and Cloudinary results", async () => {
   const originalUploadStream = cloudinary.uploader.upload_stream;
+  // Ejecuta la subida de imágenes con un usuario simulado.
   function upload(files, response = createResponse()) {
     response.locals = { userId: objectId() };
     return uploadServiceImages({ files }, response);
@@ -671,6 +686,7 @@ test("service image controller handles configuration, empty files and Cloudinary
   }
 });
 
+// Referencias privadas de las comisiones.
 test("references require a signed receipt issued to the client", async () => {
   const { parseReferenceImages, referenceReceipt, MAX_REFERENCE_IMAGES } = require("../dist/utils/referenceImages");
   const client = objectId();

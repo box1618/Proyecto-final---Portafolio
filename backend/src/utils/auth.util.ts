@@ -1,18 +1,18 @@
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../conf/env';
 
-//esta funcion crea el token jwt de la sesion, dura 7 dias
+// Crea el token JWT de la sesión con una vigencia de siete días.
 export function createAuthToken(userId: string, sessionVersion = 0): string {
   return jwt.sign({ sessionVersion }, getJwtSecret(), { subject: userId, expiresIn: '7d' });
 }
 
-//esta funcion revisa el token y regresa el id del usuario y su version de sesion, o null si no sirve
+// Valida el token y devuelve el id del usuario y la versión de sesión, o null si no es válido.
 export function verifyAuthSession(token: string): { userId: string; sessionVersion: number } | null {
   let secret: string;
   try {
     secret = getJwtSecret();
   } catch {
-    //si falta el secreto o no es valido nunca se acepta ningun token
+    // Si falta el secreto o no es válido, ningún token se acepta.
     return null;
   }
 
@@ -27,7 +27,7 @@ export function verifyAuthSession(token: string): { userId: string; sessionVersi
   }
 }
 
-//esta funcion regresa solo el id del usuario del token
+// Devuelve únicamente el id del usuario contenido en el token.
 export function verifyAuthToken(token: string): string | null {
   return verifyAuthSession(token)?.userId ?? null;
 }

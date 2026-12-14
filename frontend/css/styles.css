@@ -1,5 +1,6 @@
 @import url("./theme.css");
 
+/* Perfil público del artista: navegación, portada, ficha, catálogo y pie. */
 body {
   background:
     radial-gradient(circle at 82% 8%, rgba(178, 68, 44, .06), transparent 28%),

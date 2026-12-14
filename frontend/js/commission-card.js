@@ -1,11 +1,11 @@
-//esta funcion arma el modulo CommissionCard para crear las tarjetas de comisiones
+// Módulo CommissionCard: construye las tarjetas de comisiones.
 window.CommissionCard = (() => {
-  //esta funcion dice si la comision ya fue entregada o completada
+  // Indica si la comisión ya fue entregada o completada.
   const isDelivered = (commission) => ["delivered", "completed"].includes(commission.status);
-  //esta funcion dice si la comision esta aceptada o en progreso
+  // Indica si la comisión está aceptada o en progreso.
   const isActive = (commission) => ["accepted", "in_progress"].includes(commission.status);
 
-  //esta funcion crea la tarjeta desplegable de una comision con su estado, precio y descripcion
+  // Crea la tarjeta desplegable de una comisión con estado, precio y descripción.
   function build(commission, participant) {
     const card = document.createElement("details");
     card.className = "order-card";
@@ -38,7 +38,7 @@ window.CommissionCard = (() => {
     return { card, body };
   }
 
-  //esta funcion crea el bloque de la obra entregada con su imagen y el mensaje del artista
+  // Crea el bloque de la obra entregada con su imagen y el mensaje del artista.
   function delivery(commission) {
     if (!commission.delivery?.imageUrl) return null;
     const block = document.createElement("section");

@@ -1,9 +1,9 @@
-//esta funcion arma el modulo del ticket de la solicitud
-//muestra el folio, los datos del servicio y el total, y se puede imprimir o guardar en pdf
+// Módulo del ticket de la solicitud.
+// Muestra el folio, los datos del servicio y el total; permite imprimir o guardar en PDF.
 window.ArtfolioTicket = (() => {
   let dialog;
 
-  //esta funcion crea un elemento html con su clase y su texto
+  // Crea un elemento HTML con su clase y su texto.
   function el(tag, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -11,12 +11,12 @@ window.ArtfolioTicket = (() => {
     return element;
   }
 
-  //esta funcion arma el folio corto del ticket con los ultimos 8 caracteres del id
+  // Genera el folio corto del ticket con los últimos 8 caracteres del id.
   function folio(id) {
     return `AF-${String(id || "").slice(-8).toUpperCase()}`;
   }
 
-  //esta funcion da formato a la fecha y hora de la solicitud
+  // Da formato a la fecha y hora de la solicitud.
   function formatDateTime(value) {
     const date = new Date(value);
     return Number.isNaN(date.getTime())
@@ -24,19 +24,19 @@ window.ArtfolioTicket = (() => {
       : new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeStyle: "short" }).format(date);
   }
 
-  //esta funcion crea una fila del ticket con su etiqueta y su valor
+  // Crea una fila del ticket con su etiqueta y su valor.
   function row(label, value) {
     const item = el("div", "ticket-row");
     item.append(el("dt", "", label), el("dd", "", value || "—"));
     return item;
   }
 
-  //esta funcion crea la ventana del ticket una sola vez y la cierra al dar clic afuera
+  // Crea la ventana del ticket una sola vez y la cierra al hacer clic fuera.
   function ensureDialog() {
     if (dialog) return dialog;
     dialog = el("dialog", "ticket-dialog");
     dialog.setAttribute("aria-labelledby", "ticket-title");
-    //cerrar al hacer clic fuera del ticket
+    // Cierra al hacer clic fuera del ticket.
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.close();
     });
@@ -44,7 +44,7 @@ window.ArtfolioTicket = (() => {
     return dialog;
   }
 
-  //esta funcion llena el ticket con los datos de la solicitud y lo muestra
+  // Rellena el ticket con los datos de la solicitud y lo muestra.
   function open(data, { dashboardHref } = {}) {
     const modal = ensureDialog();
     const ticket = el("article", "ticket");
@@ -68,7 +68,7 @@ window.ArtfolioTicket = (() => {
       row("Imágenes de referencia", String(data.referenceCount || 0))
     );
 
-    //conceptos: hoy una solicitud es un solo paquete, pero la tabla ya admite más
+    // Conceptos: actualmente una solicitud es un solo paquete, pero la tabla ya admite más.
     const items = el("table", "ticket-items");
     const head = el("thead");
     const headRow = el("tr");

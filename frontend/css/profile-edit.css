@@ -1,5 +1,6 @@
 @import url("./theme.css");
 
+/* Página de edición del perfil del artista. */
 body {
   min-height: 100vh;
   background:
@@ -7,6 +8,7 @@ body {
     var(--paper);
 }
 
+/* Contenedor y tarjeta del formulario. */
 .edit-profile-main {
   display: grid;
   min-height: calc(100vh - 78px);
@@ -38,6 +40,7 @@ body {
   font-weight: 500;
 }
 
+/* Vista previa de la foto de perfil. */
 .edit-profile-avatar {
   display: grid;
   width: 78px;
@@ -61,6 +64,7 @@ body {
 }
 
 .edit-profile-photo,
+/* Selector y vista previa del banner. */
 .edit-profile-banner {
   display: grid;
   gap: 8px;
@@ -108,6 +112,7 @@ body {
 
 .edit-profile-banner-preview img[hidden] { display: none; }
 
+/* Campos públicos del perfil. */
 #edit-profile-form {
   display: grid;
   gap: 9px;
@@ -160,6 +165,7 @@ body {
   background: transparent !important;
 }
 
+/* Acciones de cancelar y guardar. */
 .edit-profile-actions {
   display: flex;
   align-items: center;
@@ -187,6 +193,7 @@ body {
 .edit-profile-card .form-status.error { color: var(--danger); }
 .edit-profile-card .form-status.success { color: var(--success); }
 
+/* Adaptación a móviles. */
 @media (max-width: 650px) {
   .edit-profile-main { padding: 26px 16px 50px; }
   .edit-profile-card { padding: 22px 18px; }

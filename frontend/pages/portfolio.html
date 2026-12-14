@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Portafolio público con las obras del artista. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -11,6 +12,7 @@
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
+  <!-- Cabecera con navegación pública y sesión. -->
   <header class="navbar">
     <a class="logo" href="../index.html" data-session-home>Artfolio <span>Studio</span></a>
     <nav class="nav-links" aria-label="Navegación principal" data-public-nav>
@@ -20,12 +22,15 @@
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
+  <!-- Pestañas, presentación y galería de obras. -->
   <main class="portfolio-page">
+    <!-- Cambio entre comisiones y portafolio. -->
     <nav class="profile-tabs" aria-label="Secciones del perfil">
       <a href="home.html#works" data-portfolio-commissions hidden>Comisiones</a>
       <a class="selected" href="portfolio.html" aria-current="page">Portafolio</a>
     </nav>
 
+    <!-- Título y acceso a la gestión del portafolio. -->
     <section class="portfolio-intro">
       <p class="eyebrow">GALERÍA</p>
       <h1>Portafolio <em id="portfolio-artist"></em></h1>
@@ -42,10 +47,12 @@
 
     <p id="portfolio-status" class="portfolio-status" role="status">Cargando portafolio…</p>
 
+    <!-- Obras colgadas en la pared de la galería. -->
     <section class="gallery-grid" id="portfolio-gallery" aria-label="Obras del portafolio"></section>
 
   </main>
 
+  <!-- Pie de página del estudio. -->
   <footer class="footer">
     <a class="logo" href="../index.html">Artfolio <span>Studio</span></a>
     <p>Arte digital, mundos e historias.</p>

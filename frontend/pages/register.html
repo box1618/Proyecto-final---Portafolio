@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Página de registro de clientes y artistas. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -9,6 +10,7 @@
   <script src="../js/theme.js"></script>
 </head>
 <body class="auth-page" data-base="../">
+  <!-- Cabecera mínima con regreso a la exploración. -->
   <header class="auth-top">
     <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
     <a class="back-link" href="home.html">
@@ -17,13 +19,16 @@
     </a>
   </header>
 
+  <!-- Presentación lateral y formulario de registro. -->
   <main class="auth-main">
+    <!-- Texto editorial que acompaña al registro. -->
     <aside class="auth-aside" aria-hidden="true">
       <p class="eyebrow">PORTAL DE CLIENTES</p>
       <p class="auth-quote">Comisiones<br><em>con criterio editorial.</em></p>
       <p>Crea tu cuenta para enviar briefs, seguir el estado de cada pieza y conservar tus entregables en un solo lugar.</p>
     </aside>
 
+    <!-- Formulario con tipo de cuenta y datos personales. -->
     <section class="auth-card register-card" aria-labelledby="register-title">
       <header class="header">
         <div class="logo-icon" aria-hidden="true">
@@ -37,6 +42,7 @@
       </header>
 
       <form class="register-form" data-auth-form="register">
+        <!-- Elección entre cuenta de cliente o de artista. -->
         <fieldset class="account-type">
           <legend>¿Cómo quieres usar Artfolio?</legend>
           <label class="account-option">
@@ -102,6 +108,7 @@
           <span class="form-hint">Requerido para la firma de cesión de derechos de autor y contratos de comisión.</span>
         </div>
 
+        <!-- Contraseña y confirmación con medidor de seguridad. -->
         <div class="passwords-row">
           <div class="form-group">
             <label for="password">Contraseña</label>
@@ -138,6 +145,7 @@
           </div>
         </div>
 
+        <!-- Aceptación de términos y condiciones. -->
         <div class="checkbox-group">
           <input type="checkbox" id="terms" required>
           <label for="terms">

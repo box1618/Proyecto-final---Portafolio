@@ -1,8 +1,10 @@
+// Recuperación de contraseña: solicitud del enlace y cambio de clave.
 const token = new URLSearchParams(location.hash.slice(1)).get("token");
 const requestForm = document.querySelector("#request-reset");
 const confirmForm = document.querySelector("#confirm-reset");
 const resetStatus = document.querySelector("#reset-status");
 
+// Si la URL trae un token, se muestra el formulario de nueva contraseña.
 if (token) {
   requestForm.hidden = true;
   confirmForm.hidden = false;

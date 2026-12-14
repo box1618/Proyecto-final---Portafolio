@@ -1,24 +1,25 @@
 import dotenv from 'dotenv';
 import path from 'node:path';
 
+// Evita cargar y validar el archivo .env más de una vez.
 let envLoaded = false;
 
-//esta funcion carga las variables del archivo .env una sola vez
-//la ruta funciona igual con ts-node (src) que con el codigo compilado (dist)
+// Carga el archivo .env una sola vez por proceso.
+// La ruta funciona tanto con ts-node (src) como con el código compilado (dist).
 export function loadEnv(): void {
   if (envLoaded) return;
   envLoaded = true;
   dotenv.config({ path: path.resolve(__dirname, '../../src/.env') });
 }
 
-//esta funcion lee una variable de entorno obligatoria y truena si no existe
+// Lee una variable de entorno obligatoria y falla de inmediato si no existe.
 function required(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) throw new Error(`La variable de entorno ${name} no está definida.`);
   return value;
 }
 
-//esta funcion regresa el puerto del servidor y revisa que sea valido (1 a 65535)
+// Devuelve el puerto del servidor y comprueba que esté entre 1 y 65535.
 export function getPort(): number {
   const port = Number(process.env.PORT?.trim() || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -27,12 +28,12 @@ export function getPort(): number {
   return port;
 }
 
-//esta funcion regresa la direccion de conexion a mongodb
+// Devuelve la URI de conexión a MongoDB.
 export function getMongoUri(): string {
   return required('MONGO_URI');
 }
 
-//esta funcion regresa la clave secreta del jwt y exige que tenga minimo 32 caracteres
+// Devuelve el secreto JWT y exige al menos 32 caracteres.
 export function getJwtSecret(): string {
   const secret = required('JWT_SECRET');
   if (secret.length < 32) {
@@ -41,12 +42,12 @@ export function getJwtSecret(): string {
   return secret;
 }
 
-//esta funcion regresa las paginas permitidas por cors separadas por coma (vacio = cualquiera en desarrollo)
+// Devuelve los orígenes permitidos por CORS, separados por comas; vacío equivale a cualquiera en desarrollo.
 export function getAllowOrigin(): string | undefined {
   return process.env.ALLOW_ORIGIN?.trim() || undefined;
 }
 
-//esta funcion regresa cuantos proxies de confianza hay delante del servidor
+// Devuelve el número de proxies de confianza delante del servidor.
 export function getTrustedProxyHops(): number {
   const configured = process.env.TRUST_PROXY_HOPS?.trim();
   if (!configured) return 0;
@@ -57,19 +58,23 @@ export function getTrustedProxyHops(): number {
   return hops;
 }
 
-//esta funcion regresa el costo de bcrypt, solo acepta de 10 a 15 y si no usa 10
+// Devuelve el coste de bcrypt; solo acepta valores entre 10 y 15 y usa 10 por defecto.
 export function getBcryptSaltRounds(): number {
   const rounds = Number(process.env.BCRYPT_SALT_ROUNDS || 10);
   return Number.isInteger(rounds) && rounds >= 10 && rounds <= 15 ? rounds : 10;
 }
 
+/** Credenciales necesarias para subir imágenes a Cloudinary. */
 export interface CloudinaryConfig {
+  // Nombre de la cuenta de Cloudinary.
   cloudName: string;
+  // Clave pública de la API de Cloudinary.
   apiKey: string;
+  // Secreto de la API; nunca debe llegar al navegador.
   apiSecret: string;
 }
 
-//esta funcion junta las credenciales de cloudinary o regresa null si falta alguna
+// Reúne las credenciales de Cloudinary o devuelve null si falta alguna.
 export function getCloudinaryConfig(): CloudinaryConfig | null {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
   const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
@@ -78,7 +83,7 @@ export function getCloudinaryConfig(): CloudinaryConfig | null {
   return { cloudName, apiKey, apiSecret };
 }
 
-//esta funcion dice donde se guardan las imagenes: mongo (por defecto) o cloudinary
+// Indica dónde se guardan las imágenes: MongoDB (por defecto) o Cloudinary.
 export function getMediaStorage(): 'mongo' | 'cloudinary' {
   const provider = process.env.MEDIA_STORAGE?.trim() || 'mongo';
   if (provider !== 'mongo' && provider !== 'cloudinary') {
@@ -87,7 +92,7 @@ export function getMediaStorage(): 'mongo' | 'cloudinary' {
   return provider;
 }
 
-//esta funcion arma la configuracion del correo para recuperar contraseña y regresa null si esta incompleta
+// Prepara la configuración del correo de recuperación y devuelve null si está incompleta.
 export function getPasswordResetConfig() {
   const from = process.env.PASSWORD_RESET_FROM?.trim();
   const publicUrl = process.env.PUBLIC_FRONTEND_URL?.trim();
@@ -108,13 +113,15 @@ export function getPasswordResetConfig() {
     if (!['smtp:', 'smtps:'].includes(smtp.protocol) || !smtp.hostname ||
         (smtp.pathname !== '' && smtp.pathname !== '/') || smtp.search || smtp.hash ||
         Boolean(smtp.username) !== Boolean(smtp.password)) return null;
+    // Configuración completa por SMTP.
     return { provider: 'smtp' as const, smtp, from, frontendUrl };
   }
   const apiKey = process.env.RESEND_API_KEY?.trim();
+  // Alternativa por Resend cuando no hay SMTP.
   return apiKey ? { provider: 'resend' as const, apiKey, from, frontendUrl } : null;
 }
 
-//esta funcion revisa al arrancar que esten todas las variables necesarias para fallar desde el inicio
+// Valida al arrancar que estén todas las variables necesarias para fallar cuanto antes.
 export function validateEnv(): { port: number } {
   const port = getPort();
   getMongoUri();

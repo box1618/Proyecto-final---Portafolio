@@ -2,23 +2,25 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getJwtSecret } from '../conf/env';
 import { canResolvePrivateImage, privateImageUrl } from './privateCommissionMedia';
 
+// Límite de imágenes de referencia por solicitud.
 export const MAX_REFERENCE_IMAGES = 10;
+// Carpeta de Cloudinary donde se guardan las referencias.
 export const REFERENCE_IMAGE_FOLDER = 'artfolio/references';
 
-//estados en los que el artista ya aceptó la comisión y puede descargar las referencias
+// Estados en los que el artista ya aceptó la comisión y puede descargar las referencias.
 const UNLOCKED_STATUSES = ['accepted', 'in_progress', 'delivered', 'completed'];
 
-//esta funcion firma con hmac una imagen de referencia
+// Firma con HMAC una imagen de referencia.
 function referenceSignature(asset: string) {
   return createHmac('sha256', getJwtSecret()).update(`commission-reference:${asset}`).digest();
 }
 
-//esta funcion arma el recibo firmado que recibe el cliente al subir una referencia
+// Genera el recibo firmado que recibe el cliente al subir una referencia.
 export function referenceReceipt(asset: string): string {
   return `${asset}:${referenceSignature(asset).toString('hex')}`;
 }
 
-//esta funcion valida los recibos de las referencias: maximo 10, firmados y del mismo cliente
+// Valida los recibos de referencia: máximo 10, firmados y pertenecientes al mismo cliente.
 export function parseReferenceImages(value: unknown, clientId: string): { value: string[] } | { error: string } {
   if (value === undefined || value === null) return { value: [] };
   if (!Array.isArray(value)) return { error: 'Las imágenes de referencia no son válidas.' };
@@ -45,8 +47,8 @@ export function parseReferenceImages(value: unknown, clientId: string): { value:
   return { value: [...assets] };
 }
 
-//esta funcion decide si se muestran las referencias: el cliente siempre las ve
-//y el artista solo cuando ya acepto la comision, antes solo ve cuantas son
+// Decide si se muestran las referencias: el cliente siempre las ve
+// y el artista solo cuando aceptó la comisión; antes únicamente ve cuántas son.
 export function withReferenceAccess<T extends { status: string; referenceImages?: string[] }>(
   commission: T,
   role: string

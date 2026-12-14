@@ -1,3 +1,4 @@
+// Detalle de un servicio: galería, paquetes y solicitud de comisión.
 const detailSlug = new URLSearchParams(window.location.search).get("slug");
 const detailStatus = document.querySelector("#service-status");
 const detailContent = document.querySelector("#service-content");
@@ -10,18 +11,26 @@ const requestDescription = document.querySelector("#commission-message");
 const referenceInput = document.querySelector("#commission-references");
 const referenceDrop = document.querySelector("#reference-drop");
 const referencePreviews = document.querySelector("#reference-previews");
+// Servicio cargado desde la API.
 let currentService = null;
+// Paquete que el cliente tiene seleccionado.
 let selectedPackage = null;
+// Evita enviar la solicitud dos veces.
 let submitting = false;
+// Usuario que está viendo el servicio, si hay sesión.
 let serviceViewer = null;
 
-//---------- imagenes de referencia (max. 10, 5 MB cada una) ----------
+// Imágenes de referencia (máximo 10, 5 MB cada una).
+// Límite de imágenes de referencia por solicitud.
 const MAX_REFERENCES = 10;
+// Tamaño máximo de cada imagen de referencia (5 MB).
 const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
+// Formatos de imagen aceptados como referencia.
 const REFERENCE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+// Archivos de referencia elegidos y aún no enviados.
 let referenceFiles = [];
 
-//esta funcion pinta las miniaturas de las imagenes de referencia y el contador
+// Pinta las miniaturas de las imágenes de referencia y el contador.
 function renderReferences() {
   referencePreviews.replaceChildren();
   referenceFiles.forEach((reference, index) => {
@@ -55,7 +64,7 @@ function renderReferences() {
   referenceDrop.classList.toggle("disabled", referenceInput.disabled);
 }
 
-//esta funcion agrega imagenes de referencia revisando el maximo de 10, el tipo y los 5 mb
+// Agrega imágenes de referencia validando el máximo de 10, el tipo y los 5 MB.
 function addReferenceFiles(fileList) {
   let problem = "";
   for (const file of fileList) {
@@ -78,14 +87,14 @@ function addReferenceFiles(fileList) {
   else requestStatus.hidden = true;
 }
 
-//esta funcion quita todas las imagenes de referencia elegidas
+// Quita todas las imágenes de referencia seleccionadas.
 function clearReferences() {
   referenceFiles.forEach((reference) => URL.revokeObjectURL(reference.url));
   referenceFiles = [];
   renderReferences();
 }
 
-//esta funcion sube las imagenes de referencia y regresa sus recibos
+// Sube las imágenes de referencia y devuelve sus recibos.
 async function uploadReferences() {
   if (!referenceFiles.length) return [];
   const formData = new FormData();
@@ -112,7 +121,7 @@ referenceDrop.addEventListener("drop", (event) => {
   if (!referenceInput.disabled && event.dataTransfer) addReferenceFiles(event.dataTransfer.files);
 });
 
-//esta funcion elige uno de los 4 fondos decorativos segun el texto
+// Elige uno de los cuatro fondos decorativos según el texto.
 function toneFor(text) {
   const value = String(text || "");
   let hash = 0;
@@ -122,7 +131,7 @@ function toneFor(text) {
   return (hash % 4) + 1;
 }
 
-//esta funcion muestra el formulario solo a clientes y cambia el boton si no hay sesion
+// Muestra el formulario solo a clientes y cambia el botón si no hay sesión.
 function updateRequestAccess() {
   const canRequest = !Artfolio.isArtist(serviceViewer);
   commissionForm.hidden = !canRequest;
@@ -138,12 +147,12 @@ function updateRequestAccess() {
   renderReferences();
 }
 
-//esta funcion arma la llave para guardar el borrador de ese servicio
+// Construye la clave para guardar el borrador de ese servicio.
 function draftKey(slug) {
   return `artfolioCommissionDraft:${slug}`;
 }
 
-//esta funcion guarda el paquete y la idea escrita para no perderlos al iniciar sesion
+// Guarda el paquete y la idea escrita para no perderlos al iniciar sesión.
 function saveDraft() {
   if (!currentService || !selectedPackage) return;
   sessionStorage.setItem(draftKey(currentService.slug), JSON.stringify({
@@ -152,7 +161,7 @@ function saveDraft() {
   }));
 }
 
-//esta funcion recupera el borrador guardado al regresar del login
+// Recupera el borrador guardado al regresar del login.
 function restoreDraft(service) {
   const key = draftKey(service.slug);
   const saved = sessionStorage.getItem(key);
@@ -164,17 +173,17 @@ function restoreDraft(service) {
     if (savedPackage) selectPackage(savedPackage);
     if (typeof draft?.description === "string") requestDescription.value = draft.description;
   } catch {
-    //si el borrador esta dañado no debe impedir que cargue el servicio
+    // Un borrador dañado no debe impedir que cargue el servicio.
   }
 }
 
-//esta funcion guarda el borrador y manda al login para poder solicitar
+// Guarda el borrador y redirige al login para poder solicitar.
 function signInToContinue() {
   saveDraft();
   Artfolio.goToLogin(`service.html?slug=${encodeURIComponent(currentService.slug)}`);
 }
 
-//esta funcion marca el paquete elegido y muestra su precio, lo que incluye y la entrega
+// Marca el paquete elegido y muestra su precio, contenido y plazo de entrega.
 function selectPackage(packageData) {
   selectedPackage = packageData;
   packageOptions.querySelectorAll(".package-choice").forEach((button) => {
@@ -204,7 +213,7 @@ function selectPackage(packageData) {
   summary.append(priceRow, details);
 }
 
-//esta funcion pinta el servicio: galeria, descripcion, reglas y paquetes
+// Pinta el servicio: galería, descripción, reglas y paquetes.
 function renderService(service) {
   currentService = service;
   document.title = `${service.title} - Artfolio Studio`;
@@ -285,7 +294,7 @@ function renderService(service) {
   updateRequestAccess();
 }
 
-//esta funcion carga el servicio de la url y revisa quien lo esta viendo
+// Carga el servicio indicado en la URL y comprueba quién lo está viendo.
 async function loadService() {
   if (!detailSlug) {
     Artfolio.showStatus(detailStatus, "No se indicó qué servicio consultar.", "error");

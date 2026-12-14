@@ -1,15 +1,15 @@
 {
   "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "dist",
-    "target": "ES2022",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "strict": true, //activa todas las revisiones estrictas de tipos y hace que el js compilado lleve "use strict"
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true,
-    "types": ["node"]
+    "rootDir": "src", // Solo se compila el código fuente; las pruebas quedan fuera.
+    "outDir": "dist", // Carpeta donde se genera el JavaScript listo para ejecutar.
+    "target": "ES2022", // Versión de JavaScript que entiende el Node.js moderno.
+    "module": "NodeNext", // Sistema de módulos nativo de Node.js.
+    "moduleResolution": "NodeNext", // Resuelve importaciones como lo hace Node.js.
+    "strict": true, // Activa todas las revisiones estrictas y hace que el JS compilado lleve "use strict".
+    "esModuleInterop": true, // Permite importar paquetes CommonJS con la sintaxis de ES.
+    "forceConsistentCasingInFileNames": true, // Evita errores por mayúsculas distintas entre sistemas.
+    "skipLibCheck": true, // No revisa los tipos de las dependencias para compilar más rápido.
+    "types": ["node"] // Incluye los tipos de Node.js (process, Buffer, etc.).
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"] // Archivos TypeScript que forman parte del backend.
 }

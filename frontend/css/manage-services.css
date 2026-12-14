@@ -1,5 +1,6 @@
 @import url("./theme.css");
 
+/* Editor de servicios del artista: ficha, paquetes y publicación. */
 body {
   min-height: 100vh;
   background:
@@ -7,6 +8,7 @@ body {
     var(--paper);
 }
 
+/* Cabecera del panel de gestión. */
 .manager-header {
   display: flex;
   min-height: 78px;
@@ -42,6 +44,7 @@ body {
   line-height: 1.7;
 }
 
+/* Distribución del editor y la lista de servicios. */
 .manager-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(280px, .75fr);
@@ -216,6 +219,7 @@ legend {
   white-space: nowrap;
 }
 
+/* Indicador de los pasos del editor. */
 .editor-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -317,6 +321,7 @@ legend {
 .editor-options .image-list { margin-top: 0; }
 .editor-options .image-list:empty { display: none; }
 
+/* Variantes del servicio y sus campos. */
 .package-card {
   border: 1px solid var(--line);
   background: var(--paper);
@@ -369,6 +374,7 @@ legend {
 }
 
 .publication-summary,
+/* Opciones de visibilidad del servicio. */
 .publication-options {
   display: grid;
   gap: 8px;
@@ -471,6 +477,7 @@ button { font: inherit; cursor: pointer; }
 .status-message.error { color: var(--danger); }
 .status-message.success { color: var(--success); }
 
+/* Adaptación a pantallas medianas y móviles. */
 @media (max-width: 900px) {
   .manager-layout { grid-template-columns: 1fr; }
 }

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Página para editar el perfil del artista. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -11,12 +12,14 @@
   <script src="../js/theme.js"></script>
 </head>
 <body class="edit-profile-page" data-base="../">
+  <!-- Cabecera con el panel de artista y la sesión. -->
   <header class="navbar">
     <a class="logo" href="manage-commissions.html" data-session-home>Artfolio <span>Studio</span></a>
     <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="profile" hidden></nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
+  <!-- Formulario de identidad, foto, banner y datos públicos. -->
   <main class="edit-profile-main">
     <section class="edit-profile-card" aria-labelledby="edit-profile-title">
       <div class="edit-profile-heading">
@@ -26,11 +29,13 @@
           <h1 id="edit-profile-title">Editar perfil</h1>
         </div>
       </div>
+      <!-- Selector de la foto de perfil. -->
       <div class="edit-profile-photo">
         <label for="edit-avatar-file">Foto de perfil</label>
         <input id="edit-avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
         <small>JPG, PNG, WebP o GIF. Máximo 5 MB.</small>
       </div>
+      <!-- Selector y vista previa del banner. -->
       <div class="edit-profile-banner">
         <label for="edit-banner-file">Banner del perfil</label>
         <div class="edit-profile-banner-preview">
@@ -40,6 +45,7 @@
         <small>JPG, PNG, WebP o GIF. Máximo 5 MB.</small>
       </div>
 
+      <!-- Datos públicos que se muestran en el perfil. -->
       <form id="edit-profile-form">
         <label for="edit-name">Nombre público</label>
         <input id="edit-name" name="name" maxlength="50" required>

@@ -1,10 +1,13 @@
+// Panel del artista: solicitudes recibidas, cambios de estado y entregas.
 const commissionsStatus = document.querySelector("#commissions-status");
 const commissionsList = document.querySelector("#commissions-list");
 const filterButtons = document.querySelectorAll("[data-filter]");
+// Solicitudes cargadas que se filtran en el navegador.
 let commissions = [];
+// Filtro activo de la lista de solicitudes.
 let currentFilter = "all";
 
-//esta funcion actualiza los contadores de solicitudes (total, activas y completadas)
+// Actualiza los contadores de solicitudes (total, activas y entregadas).
 function updateSummary() {
   document.querySelector("#total-count").textContent = String(commissions.length);
   document.querySelector("#active-count").textContent = String(
@@ -15,7 +18,7 @@ function updateSummary() {
   );
 }
 
-//esta funcion revisa si una comision entra en el filtro elegido
+// Comprueba si una comisión entra en el filtro elegido.
 function matchesFilter(commission) {
   if (currentFilter === "pending") return commission.status === "pending";
   if (currentFilter === "delivered") return CommissionCard.isDelivered(commission);
@@ -24,7 +27,7 @@ function matchesFilter(commission) {
   return true;
 }
 
-//esta funcion crea los botones para cambiar el estado con solo las opciones permitidas
+// Crea los botones de cambio de estado solo con las opciones permitidas.
 function createStatusControls(commission) {
   const available = (commission.availableStatuses ?? []).filter((status) => status !== "completed");
   if (!available.length) return document.createDocumentFragment();
@@ -46,7 +49,7 @@ function createStatusControls(commission) {
     return button;
   });
 
-  //esta funcion manda el nuevo estado a la api (pide confirmar si es rechazar)
+  // Envía el nuevo estado a la API y pide confirmación antes de rechazar.
   async function updateStatus(status) {
     if (status === "rejected" && !window.confirm("¿Rechazar esta solicitud?")) return;
     buttons.forEach((button) => { button.disabled = true; });
@@ -82,12 +85,12 @@ function createStatusControls(commission) {
   return wrapper;
 }
 
-//esta funcion dice si ya se puede entregar la obra (comision aceptada o en progreso)
+// Indica si ya se puede entregar la obra (comisión aceptada o en progreso).
 function canDeliver(commission) {
   return CommissionCard.isActive(commission) || commission.status === "delivered";
 }
 
-//esta funcion crea el formulario para enviarle la obra terminada al cliente
+// Crea el formulario para enviar la obra terminada al cliente.
 function createDeliveryBlock(commission) {
   const block = document.createElement("section");
   block.className = "delivery-block";
@@ -184,16 +187,16 @@ function createDeliveryBlock(commission) {
   return block;
 }
 
-//esta funcion convierte la url de cloudinary en descarga agregando fl_attachment
+// Convierte la URL de Cloudinary en una descarga agregando "fl_attachment".
 function downloadUrl(url) {
   return url.replace("/image/upload/", "/image/upload/fl_attachment/");
 }
 
-//esta funcion muestra las imagenes de referencia del cliente con candado o con botones de descarga
+// Muestra las imágenes de referencia del cliente con candado o con botones de descarga.
 function createReferences(commission) {
   const count = commission.referenceImageCount || 0;
   if (!count) return null;
-  //esta funcion regresa el icono svg indicado
+  // Devuelve el icono SVG indicado.
   const icon = (name) => (window.ArtfolioTheme ? window.ArtfolioTheme.icon(name) : "");
   const section = document.createElement("section");
   section.className = "commission-references";
@@ -271,7 +274,7 @@ function createReferences(commission) {
   return section;
 }
 
-//esta funcion arma la tarjeta completa de una solicitud recibida
+// Construye la tarjeta completa de una solicitud recibida.
 function createCommissionCard(commission) {
   const client = commission.client?.name || commission.client?.email;
   const { card, body } = CommissionCard.build(commission, client ? `Cliente: ${client}` : "");
@@ -284,7 +287,7 @@ function createCommissionCard(commission) {
   return card;
 }
 
-//esta funcion pinta las solicitudes recibidas segun el filtro
+// Pinta las solicitudes recibidas según el filtro.
 function renderCommissions() {
   const expanded = new Set(Array.from(commissionsList.querySelectorAll(".order-card[open]"), (card) => card.dataset.commissionId));
   commissionsList.replaceChildren();
@@ -308,7 +311,7 @@ function renderCommissions() {
   });
 }
 
-//esta funcion cambia el filtro de las solicitudes y las vuelve a pintar
+// Cambia el filtro de solicitudes y vuelve a pintarlas.
 function updateFilter(filter) {
   currentFilter = filter;
   filterButtons.forEach((button) => {
@@ -319,7 +322,7 @@ function updateFilter(filter) {
   renderCommissions();
 }
 
-//esta funcion carga las solicitudes que recibio el artista al abrir el panel
+// Carga las solicitudes recibidas por el artista al abrir el panel.
 async function loadCommissions() {
   if (!Artfolio.getToken()) {
     Artfolio.goToLogin("manage-commissions.html");

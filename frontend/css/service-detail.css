@@ -1,5 +1,6 @@
 @import url("./theme.css");
 
+/* Detalle de un servicio: galería, reglas, paquetes y solicitud. */
 body {
   min-height: 100vh;
   background:
@@ -7,6 +8,7 @@ body {
     var(--paper);
 }
 
+/* Cabecera con regreso al catálogo y sesión. */
 .service-header {
   display: flex;
   min-height: 78px;
@@ -23,6 +25,7 @@ body {
   gap: 26px;
 }
 
+/* Contenedor principal del detalle. */
 .service-page {
   width: min(1180px, calc(100% - 40px));
   margin: 0 auto;
@@ -42,6 +45,7 @@ body {
 
 .breadcrumbs a:hover { color: var(--accent); }
 
+/* Información del servicio y tarjeta de solicitud. */
 .service-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(330px, .8fr);
@@ -56,6 +60,7 @@ body {
 
 .gallery,
 .description-card,
+/* Selección de paquete y formulario de comisión. */
 .order-card {
   overflow: hidden;
   border: 1px solid var(--line);
@@ -63,6 +68,7 @@ body {
   background: var(--paper-soft);
 }
 
+/* Galería de imágenes del servicio. */
 .gallery { padding: 12px; }
 
 .main-image {
@@ -167,6 +173,7 @@ body {
   object-fit: cover;
 }
 
+/* Descripción, categoría y reglas. */
 .description-card { padding: 28px; }
 
 .category-label {
@@ -229,6 +236,7 @@ body {
 
 .package-options { display: grid; gap: 9px; }
 
+/* Opciones de paquete disponibles. */
 .package-choice {
   width: 100%;
   padding: 14px;
@@ -270,6 +278,7 @@ body {
   line-height: 1.5;
 }
 
+/* Resumen del paquete elegido. */
 .selected-package {
   margin: 16px 0;
   padding: 15px;
@@ -317,6 +326,7 @@ body {
   line-height: 1.55;
 }
 
+/* Mensaje, referencias y envío de la solicitud. */
 #commission-form { display: grid; gap: 10px; }
 
 #commission-form label {
@@ -350,6 +360,7 @@ body {
 .request-button { width: 100%; }
 
 .request-status,
+/* Mensajes de estado de la página. */
 .service-status {
   padding: 12px 14px;
   border-left: 2px solid var(--line-strong);
@@ -363,11 +374,13 @@ body {
 .request-status.error,
 .service-status.error { border-left-color: var(--danger); color: var(--danger); }
 
+/* Adaptación a pantallas medianas. */
 @media (max-width: 900px) {
   .service-layout { grid-template-columns: 1fr; }
   .order-card { position: static; grid-row: 1; }
 }
 
+/* Adaptación a móviles. */
 @media (max-width: 640px) {
   .service-header {
     flex-wrap: wrap;

@@ -1,3 +1,4 @@
+// Flujos completos de autenticación, comisiones y paneles.
 const { expect, test } = require("@playwright/test");
 const path = require("node:path");
 
@@ -96,6 +97,7 @@ test("artists return to their panel from public links and keep the same navigati
   await expect(page.getByRole("link", { name: "Gestionar servicios" })).toBeVisible();
 });
 
+// Sesión, navegación y recuperación de contraseña.
 test("login reveals the password and opens account recovery", async ({ page }) => {
   await page.goto("/pages/login.html");
   await page.locator("#password").fill("Example-pass1");
@@ -137,6 +139,7 @@ test("a remembered session survives reload and logout updates the other tabs", a
   await expect(storefront.getByRole("navigation", { name: "Panel de artista" })).toBeHidden();
 });
 
+// Gestión de servicios y portafolio del artista.
 test("artist creates a service with two packages and reviews it before publishing", async ({ page }) => {
   await page.goto("/pages/login.html");
   await page.locator("#email").fill("e2e-artist@example.test");
@@ -234,6 +237,7 @@ test("artist hangs a work in the public portfolio and can remove it", async ({ p
   await expect(page.locator("#list-status")).toContainText("Todavía no hay obras");
 });
 
+// Solicitudes de comisión y entrega de la obra.
 test("guest can open login from a service without filling the commission form", async ({ page }) => {
   await page.goto("/pages/service.html?slug=e2e-starter-service");
   await page.getByRole("button", { name: "Iniciar sesión y solicitar" }).click();
@@ -379,6 +383,7 @@ test("artist reviews a commission and updates its status", async ({ page }) => {
   await expect(card).toBeVisible();
 });
 
+// Registro de artistas.
 test("a new artist registers and lands signed in on the artist panel", async ({ page }) => {
   await page.goto("/pages/register.html?tipo=artista");
   await expect(page.locator('input[name="accountType"][value="artist"]')).toBeChecked();

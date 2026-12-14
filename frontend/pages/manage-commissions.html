@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Panel del artista con las solicitudes recibidas. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -10,6 +11,7 @@
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
+  <!-- Cabecera del panel de artista. -->
   <header class="dashboard-header">
     <a class="brand" href="manage-commissions.html" data-session-home>Artfolio <span>Studio</span></a>
     <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="requests" hidden></nav>
@@ -17,6 +19,7 @@
   </header>
 
   <main class="dashboard">
+    <!-- Título y explicación del panel de solicitudes. -->
     <section class="welcome">
       <div>
         <p class="eyebrow">PANEL DE ARTISTA</p>
@@ -25,6 +28,7 @@
       </div>
     </section>
 
+    <!-- Contadores de solicitudes totales, activas y entregadas. -->
     <section class="summary" aria-label="Resumen de solicitudes">
       <article class="summary-card">
         <span class="summary-icon" aria-hidden="true">▤</span>
@@ -40,6 +44,7 @@
       </article>
     </section>
 
+    <!-- Listado filtrable de solicitudes recibidas. -->
     <section class="orders-section" aria-labelledby="commissions-title">
       <div class="section-heading">
         <div>

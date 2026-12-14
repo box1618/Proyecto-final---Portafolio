@@ -1,5 +1,7 @@
+// Página de acceso y registro: envío de formularios, redirecciones y contraseña.
 const authForm = document.querySelector("[data-auth-form]");
 const authStatus = document.querySelector("#auth-status");
+// Parámetros de la URL, como el tipo de cuenta o la página de regreso.
 const authParams = new URLSearchParams(window.location.search);
 const RETURN_PATH = /^(?:home\.html|client-dashboard\.html|edit-profile\.html|service\.html|manage-commissions\.html|manage-services\.html)(?:\?.*)?$/;
 const returnPath = validReturnPath();
@@ -11,13 +13,13 @@ if (authSwitch && returnPath) {
   authSwitch.href = href.href;
 }
 
-//esta funcion revisa que la pagina a la que se regresa despues del login este permitida
+// Comprueba que la página de regreso después del login esté permitida.
 function validReturnPath() {
   const returnTo = authParams.get("returnTo");
   return returnTo && RETURN_PATH.test(returnTo) ? returnTo : null;
 }
 
-//esta funcion decide a donde mandar al usuario despues de entrar segun su rol
+// Decide el destino del usuario después de iniciar sesión según su rol.
 function destinationFor(user) {
   const returnTo = returnPath;
   if (returnTo) {
@@ -31,7 +33,7 @@ function destinationFor(user) {
   return Artfolio.dashboardPath(user);
 }
 
-//esta funcion conecta los botones del ojito para mostrar u ocultar la contraseña
+// Conecta los botones de visibilidad de la contraseña.
 function wirePasswordToggles() {
   authForm.querySelectorAll(".password-toggle").forEach((button) => {
     const input = button.parentElement.querySelector("input");
@@ -46,14 +48,14 @@ function wirePasswordToggles() {
   });
 }
 
-//esta funcion conecta el medidor de seguridad de la contraseña del registro
+// Conecta el medidor de seguridad de la contraseña en el registro.
 function wirePasswordStrength() {
   const passwordInput = authForm.querySelector("#password");
   const bars = authForm.querySelectorAll(".strength-bars .bar");
   const label = document.querySelector("#strength-label");
   if (!passwordInput || !bars.length) return;
 
-  //esta funcion calcula que tan segura es la contraseña y pinta las barras
+  // Calcula la seguridad de la contraseña y actualiza las barras.
   const update = () => {
     const value = passwordInput.value;
     let score = 0;
@@ -91,14 +93,14 @@ if (Artfolio.getToken()) {
       if (result.user) window.location.replace(destinationFor(result.user));
     })
     .catch((error) => {
-      //si el token ya no sirve api.js lo borra y el formulario sigue funcionando
+      // Si el token dejó de ser válido, api.js lo elimina y el formulario sigue funcionando.
       if (error && error.expired && authStatus.hidden && Artfolio.consumeSessionExpired()) {
         Artfolio.showStatus(authStatus, "Tu sesión expiró. Inicia sesión de nuevo para continuar.", "error");
       }
     });
 }
 
-//register.html?tipo=artista deja preseleccionada la cuenta de artista
+// "register.html?tipo=artista" deja preseleccionada la cuenta de artista.
 if (authForm.dataset.authForm === "register" && authParams.get("tipo") === "artista") {
   const artistOption = authForm.querySelector('input[name="accountType"][value="artist"]');
   if (artistOption) artistOption.checked = true;
@@ -146,7 +148,7 @@ authForm.addEventListener("submit", async (event) => {
     });
 
     if (mode === "register") {
-      //el registro ya devuelve un token: se abre la sesión y se va al panel del rol elegido
+      // El registro devuelve un token: se abre la sesión y se redirige al panel del rol elegido.
       Artfolio.setToken(result.token, false, result.user);
       window.location.assign(destinationFor(result.user || {}));
       return;

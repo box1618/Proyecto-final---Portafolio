@@ -4,7 +4,7 @@ import { UserModel } from '../models/User';
 
 loadEnv();
 
-//esta funcion borra los campos de artista que quedaron en cuentas de cliente
+// Elimina los campos de artista que quedaron en cuentas de cliente.
 async function cleanupClientProfileFields(): Promise<void> {
   await connectDB();
   const professionalFields = await UserModel.updateMany(
