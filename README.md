@@ -54,30 +54,44 @@ Proyecto-final---Portafolio/
 │   ├── css/
 │   │   ├── auth.css
 │   │   ├── dashboard.css
+│   │   ├── home.css
 │   │   ├── manage-commissions.css
+│   │   ├── manage-portfolio.css
 │   │   ├── manage-services.css
+│   │   ├── portfolio.css
 │   │   ├── profile-edit.css
 │   │   ├── service-detail.css
-│   │   └── styles.css
+│   │   ├── styles.css
+│   │   └── theme.css
 │   ├── js/
 │   │   ├── api.js                 # Token, fetch, errores y formato compartido
 │   │   ├── auth.js                # Registro e inicio de sesión
 │   │   ├── catalog.js             # Catálogo y filtros por categoría
 │   │   ├── client-dashboard.js    # Comisiones y perfil del cliente
+│   │   ├── commission-card.js     # Tarjeta desplegable de solicitud
 │   │   ├── config.js              # URL del API
 │   │   ├── edit-profile.js        # Edición de perfil del artista
+│   │   ├── home.js                # Directorio de artistas
 │   │   ├── manage-commissions.js  # Gestión de solicitudes (artista/admin)
+│   │   ├── manage-portfolio.js    # Curaduría del portafolio
 │   │   ├── manage-services.js     # Creación y edición de servicios y paquetes
+│   │   ├── portfolio.js           # Portafolio público del artista
 │   │   ├── profile.js             # Perfil público del artista
-│   │   └── service-detail.js      # Detalle del servicio y envío de comisión
+│   │   ├── reset-password.js      # Recuperación de contraseña
+│   │   ├── service-detail.js      # Detalle del servicio y envío de comisión
+│   │   ├── session-ui.js          # Menú y sesión compartidos
+│   │   └── ticket.js              # Ticket imprimible de la solicitud
 │   ├── pages/
 │   │   ├── client-dashboard.html
 │   │   ├── edit-profile.html
+│   │   ├── home.html
 │   │   ├── login.html
 │   │   ├── manage-commissions.html
+│   │   ├── manage-portfolio.html
 │   │   ├── manage-services.html
 │   │   ├── portfolio.html
 │   │   ├── register.html
+│   │   ├── reset-password.html
 │   │   └── service.html
 │   └── e2e/
 │       └── auth-and-commission.spec.js
@@ -320,7 +334,7 @@ El catálogo solo publica servicios asignados a una cuenta de artista o administ
 3. **Imágenes anteriores:** si instalaste Artfolio con Cloudinary y tienes entregas o referencias públicas, `npm run migrate:commission-media` las inventaría. Repite con `--apply` durante una ventana sin escrituras para convertirlas a Cloudinary autenticado, invalidar la caché pública y actualizar MongoDB sin cambiar mensajes o fechas. Conserva las credenciales de esa cuenta para abrir los archivos ya migrados; las nuevas subidas no las requieren. Revisa manualmente los enlaces de otras cuentas. Los archivos ya descargados no se pueden revocar.
 4. **Configuración:** ejecuta el backend con `NODE_ENV=production` y `npm run build && npm start`. Sirve el frontend con `NODE_ENV=production npm run frontend` y un proxy que enrute `/api` al backend, o configura `FRONTEND_API_BASE_URL=https://api.ejemplo.com/api`. En alojamiento de archivos estáticos sirve `frontend/` y monta `images/` bajo `/images`; configura el mismo proxy `/api`. Usa `/api/health` para comprobar el proceso y `/api/ready` para comprobar MongoDB.
 5. **Verificación externa:** prueba una subida en la instalación final para confirmar sus límites de tamaño y conexión a MongoDB. Las pruebas automáticas suben imágenes reales sin Cloudinary y envían un correo a un servidor SMTP local. En producción configura SMTP o Resend y verifica la entrega a una cuenta real.
-6. **GitHub:** un administrador del repositorio debe exigir PR y el check `validate` para `main` y `develop`, bloquear borrados y force-push, y activar la protección contra secretos si está disponible. Integra esta rama hacia `develop`; el PR de publicación es `develop` → `main` una vez verificados los datos y el despliegue.
+6. **GitHub:** los cambios ya están integrados en `develop` y `main`, y el check `validate` pasó en ambas ramas. Falta que un administrador exija PR y el check `validate` para `main` y `develop`, bloquee borrados y force-push, y active la protección contra secretos si está disponible. Para publicar, usa la configuración del paso 4 y verifica `/api/ready` en el entorno final.
 
 ### Scripts disponibles
 
