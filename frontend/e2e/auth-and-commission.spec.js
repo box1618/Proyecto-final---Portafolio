@@ -1,14 +1,15 @@
 const { expect, test } = require("@playwright/test");
 const path = require("node:path");
 
-test("edit controls are hidden for visitors", async ({ page }) => {
+test("the public profile only offers the profile sections, not duplicated actions", async ({ page }) => {
   await page.goto("/index.html");
   await expect(page).toHaveURL(/pages\/home\.html$/);
   await page.locator("#artist-grid").getByRole("link", { name: "E2E Artist", exact: true }).click();
   await expect(page.locator("#profile-name")).toHaveText("E2E Artist");
-  await expect(page.locator("#manage-services-button")).toBeHidden();
-  await expect(page.locator("#manage-requests-button")).toBeHidden();
-  await expect(page.locator("#manage-portfolio-button")).toBeHidden();
+  await expect(page.locator(".profile-actions")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sobre el artista" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link")).toHaveText(["Artistas"]);
+  await expect(page.getByRole("navigation", { name: "Secciones del perfil" }).getByRole("link")).toHaveText([/Comisiones \d+/, "Portafolio"]);
 });
 
 test("admin signs in to the artist panel instead of the client dashboard", async ({ page }) => {
@@ -122,7 +123,7 @@ test("a remembered session survives reload and logout updates the other tabs", a
   await storefront.goto("/pages/manage-commissions.html");
   await storefront.getByRole("link", { name: "Perfil público", exact: true }).click();
   await expect(storefront.locator(".session-nav")).toContainText("Solicitudes recibidas");
-  await expect(storefront.locator("#manage-services-button")).toBeVisible();
+  await expect(storefront.getByRole("navigation", { name: "Panel de artista" }).getByRole("link", { name: "Servicios", exact: true })).toBeVisible();
 
   const panel = await context.newPage();
   await panel.goto("/pages/manage-commissions.html");
@@ -133,7 +134,7 @@ test("a remembered session survives reload and logout updates the other tabs", a
   await expect(page).toHaveURL(/login\.html$/);
   await expect(panel).toHaveURL(/login\.html\?returnTo=manage-commissions\.html$/);
   await expect(storefront.locator(".session-nav")).toContainText("Iniciar sesión");
-  await expect(storefront.locator("#manage-services-button")).toBeHidden();
+  await expect(storefront.getByRole("navigation", { name: "Panel de artista" })).toBeHidden();
 });
 
 test("artist creates a service with two packages and reviews it before publishing", async ({ page }) => {
@@ -337,7 +338,8 @@ test("guest registers, signs in, and submits a saved commission draft", async ({
     "src",
     "https://res.cloudinary.com/example/image/upload/artfolio/avatars/e2e-artist.png"
   );
-  await expect(page.locator("#manage-services-button")).toBeHidden();
+  await expect(page.locator(".profile-actions")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Panel de artista" })).toBeHidden();
 });
 
 test("artist reviews a commission and updates its status", async ({ page }) => {

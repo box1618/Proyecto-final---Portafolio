@@ -1,8 +1,5 @@
 const profileParams = new URLSearchParams(window.location.search);
 const profileId = profileParams.get("id");
-const manageServicesButton = document.getElementById("manage-services-button");
-const manageRequestsButton = document.getElementById("manage-requests-button");
-const managePortfolioButton = document.getElementById("manage-portfolio-button");
 if (profileId) {
   const artistQuery = `?id=${encodeURIComponent(profileId)}`;
   document.querySelectorAll('a[href="pages/portfolio.html"], .profile-tabs a[href="index.html"]').forEach((link) => {
@@ -11,10 +8,6 @@ if (profileId) {
     link.href = url.href;
   });
 }
-
-if (manageServicesButton) manageServicesButton.hidden = true;
-if (manageRequestsButton) manageRequestsButton.hidden = true;
-if (managePortfolioButton) managePortfolioButton.hidden = true;
 
 //esta funcion muestra la foto del artista o sus iniciales
 function updateProfileAvatar(name, avatarUrl) {
@@ -57,7 +50,6 @@ async function loadProfile() {
     if (!Artfolio.isArtist(profile)) throw new Error("No se encontró el artista.");
   } catch {
     document.getElementById("profile-name").textContent = "Perfil no disponible";
-    document.querySelector(".profile-actions").hidden = true;
     return;
   }
 
@@ -79,11 +71,6 @@ async function loadProfile() {
   const self = await Artfolio.sessionUser().catch(() => undefined);
   if (self === undefined || !Artfolio.canViewArtistServices(self, profile.id)) return false;
 
-  if (profile.id === self?.id && Artfolio.isArtist(self)) {
-    managePortfolioButton.hidden = false;
-    manageServicesButton.hidden = false;
-    manageRequestsButton.hidden = false;
-  }
   document.getElementById("profile-catalog").hidden = false;
   return true;
 }
