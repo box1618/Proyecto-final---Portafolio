@@ -3,6 +3,7 @@ import { UserModel } from '../models/User';
 import { Types } from 'mongoose';
 import { verifyAuthSession } from '../utils/auth.util';
 
+//esta funcion revisa que el token sea valido y guarda el id y el rol del usuario para la ruta
 export const requireAuth: RequestHandler = async (req, res, next) => {
   const authorization = req.get('authorization');
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -24,12 +25,14 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   next();
 };
 
+//esta funcion deja pasar sin sesion, pero si llega un token lo revisa igual que requireAuth
 export const optionalAuth: RequestHandler = (req, res, next) => {
   res.vary('Authorization').set('Cache-Control', 'private, no-store');
   if (req.get('authorization') === undefined) return next();
   return requireAuth(req, res, next);
 };
 
+//esta funcion solo deja pasar a los roles indicados, a los demas les responde 403
 export function requireRole(...roles: Array<'client' | 'artist' | 'admin'>): RequestHandler {
   return (_req, res, next) => {
     if (!roles.includes(res.locals.userRole)) {

@@ -62,6 +62,7 @@ const initialServices = [
   }
 ];
 
+//esta funcion carga los servicios de ejemplo en la base de datos
 async function seedInitialServices(): Promise<void> {
   const email = process.argv[2]?.trim().toLowerCase();
   if (!email) throw new Error('Indica el correo del dueño: npm run seed:services -- correo@ejemplo.com');

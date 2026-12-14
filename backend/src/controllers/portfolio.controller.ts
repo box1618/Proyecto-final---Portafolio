@@ -5,10 +5,12 @@ import { HttpError } from '../utils/httpError';
 import { uploadPublicImage } from '../utils/publicMedia';
 import { toPortfolioDto } from './user.controller';
 
+//esta funcion lee un texto del formulario y le quita los espacios de los lados
 function readText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+//esta funcion agrega una obra al portafolio del artista (con archivo o con url)
 export const addPortfolioWork = async (req: Request, res: Response) => {
   const providedImageUrl = readText(req.body?.imageUrl);
 
@@ -67,6 +69,7 @@ export const addPortfolioWork = async (req: Request, res: Response) => {
   return res.status(201).json({ message: 'Obra agregada al portafolio.', work: toPortfolioDto(work) });
 };
 
+//esta funcion quita una obra del portafolio del artista
 export const deletePortfolioWork = async (req: Request, res: Response) => {
   const workId = String(req.params.workId ?? '');
   if (!Types.ObjectId.isValid(workId)) {

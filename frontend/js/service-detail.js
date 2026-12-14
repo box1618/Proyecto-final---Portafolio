@@ -15,12 +15,13 @@ let selectedPackage = null;
 let submitting = false;
 let serviceViewer = null;
 
-// ---------- Imágenes de referencia (máx. 10, 5 MB cada una) ----------
+//---------- imagenes de referencia (max. 10, 5 MB cada una) ----------
 const MAX_REFERENCES = 10;
 const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
 const REFERENCE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 let referenceFiles = [];
 
+//esta funcion pinta las miniaturas de las imagenes de referencia y el contador
 function renderReferences() {
   referencePreviews.replaceChildren();
   referenceFiles.forEach((reference, index) => {
@@ -54,6 +55,7 @@ function renderReferences() {
   referenceDrop.classList.toggle("disabled", referenceInput.disabled);
 }
 
+//esta funcion agrega imagenes de referencia revisando el maximo de 10, el tipo y los 5 mb
 function addReferenceFiles(fileList) {
   let problem = "";
   for (const file of fileList) {
@@ -76,12 +78,14 @@ function addReferenceFiles(fileList) {
   else requestStatus.hidden = true;
 }
 
+//esta funcion quita todas las imagenes de referencia elegidas
 function clearReferences() {
   referenceFiles.forEach((reference) => URL.revokeObjectURL(reference.url));
   referenceFiles = [];
   renderReferences();
 }
 
+//esta funcion sube las imagenes de referencia y regresa sus recibos
 async function uploadReferences() {
   if (!referenceFiles.length) return [];
   const formData = new FormData();
@@ -108,6 +112,7 @@ referenceDrop.addEventListener("drop", (event) => {
   if (!referenceInput.disabled && event.dataTransfer) addReferenceFiles(event.dataTransfer.files);
 });
 
+//esta funcion elige uno de los 4 fondos decorativos segun el texto
 function toneFor(text) {
   const value = String(text || "");
   let hash = 0;
@@ -117,6 +122,7 @@ function toneFor(text) {
   return (hash % 4) + 1;
 }
 
+//esta funcion muestra el formulario solo a clientes y cambia el boton si no hay sesion
 function updateRequestAccess() {
   const canRequest = !Artfolio.isArtist(serviceViewer);
   commissionForm.hidden = !canRequest;
@@ -132,10 +138,12 @@ function updateRequestAccess() {
   renderReferences();
 }
 
+//esta funcion arma la llave para guardar el borrador de ese servicio
 function draftKey(slug) {
   return `artfolioCommissionDraft:${slug}`;
 }
 
+//esta funcion guarda el paquete y la idea escrita para no perderlos al iniciar sesion
 function saveDraft() {
   if (!currentService || !selectedPackage) return;
   sessionStorage.setItem(draftKey(currentService.slug), JSON.stringify({
@@ -144,6 +152,7 @@ function saveDraft() {
   }));
 }
 
+//esta funcion recupera el borrador guardado al regresar del login
 function restoreDraft(service) {
   const key = draftKey(service.slug);
   const saved = sessionStorage.getItem(key);
@@ -155,15 +164,17 @@ function restoreDraft(service) {
     if (savedPackage) selectPackage(savedPackage);
     if (typeof draft?.description === "string") requestDescription.value = draft.description;
   } catch {
-    // An unreadable draft should not prevent the service from loading.
+    //si el borrador esta dañado no debe impedir que cargue el servicio
   }
 }
 
+//esta funcion guarda el borrador y manda al login para poder solicitar
 function signInToContinue() {
   saveDraft();
   Artfolio.goToLogin(`service.html?slug=${encodeURIComponent(currentService.slug)}`);
 }
 
+//esta funcion marca el paquete elegido y muestra su precio, lo que incluye y la entrega
 function selectPackage(packageData) {
   selectedPackage = packageData;
   packageOptions.querySelectorAll(".package-choice").forEach((button) => {
@@ -193,6 +204,7 @@ function selectPackage(packageData) {
   summary.append(priceRow, details);
 }
 
+//esta funcion pinta el servicio: galeria, descripcion, reglas y paquetes
 function renderService(service) {
   currentService = service;
   document.title = `${service.title} - Artfolio Studio`;
@@ -273,6 +285,7 @@ function renderService(service) {
   updateRequestAccess();
 }
 
+//esta funcion carga el servicio de la url y revisa quien lo esta viendo
 async function loadService() {
   if (!detailSlug) {
     Artfolio.showStatus(detailStatus, "No se indicó qué servicio consultar.", "error");
@@ -333,9 +346,25 @@ commissionForm.addEventListener("submit", async (event) => {
       : "";
     Artfolio.showStatus(
       requestStatus,
-      `Solicitud enviada. Presupuesto: ${Artfolio.formatPrice(result.commission.budget)}.${attached}`,
+      `Solicitud enviada. Total: ${Artfolio.formatPrice(result.commission.budget)}.${attached}`,
       "success"
     );
+    const created = result.commission;
+    const client = serviceViewer || Artfolio.getStoredUser() || {};
+    ArtfolioTicket.open({
+      id: created.id,
+      requestedAt: created.requestedAt,
+      status: created.status,
+      clientName: client.name,
+      clientEmail: client.email,
+      artistName: created.artist?.name,
+      serviceName: created.serviceName || currentService.title,
+      packageName: created.packageName || selectedPackage.name,
+      packageDescription: created.packageDescription || selectedPackage.description,
+      deliveryDays: created.packageDeliveryDays || selectedPackage.deliveryDays,
+      referenceCount: created.referenceImageCount,
+      total: created.budget
+    }, { dashboardHref: "client-dashboard.html" });
     form.reset();
     clearReferences();
   } catch (error) {

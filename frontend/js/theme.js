@@ -1,8 +1,6 @@
-// Modo claro / oscuro.
-// Se carga en el <head> de cada página para aplicar el tema antes de pintar
-// (evita el "parpadeo" blanco). La elección se guarda en localStorage; si el
-// usuario nunca eligió, se respeta la preferencia del sistema operativo.
-// También expone íconos SVG simples (no dependen de Font Awesome ni de la fuente).
+//esta funcion arma el modulo del modo claro y oscuro
+//se carga en el head para poner el tema antes de pintar la pagina y que no parpadee
+//guarda lo que elige el usuario y si nunca eligio usa el del sistema
 window.ArtfolioTheme = (() => {
   const storageKey = "artfolioTheme";
   const ICON_PATHS = {
@@ -21,6 +19,7 @@ window.ArtfolioTheme = (() => {
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'
   };
 
+  //esta funcion regresa el codigo svg del icono indicado
   function icon(name) {
     return '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" ' +
       'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -30,6 +29,7 @@ window.ArtfolioTheme = (() => {
   const root = document.documentElement;
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
+  //esta funcion lee el tema que eligio el usuario o null si nunca eligio
   function savedTheme() {
     try {
       const value = localStorage.getItem(storageKey);
@@ -39,10 +39,12 @@ window.ArtfolioTheme = (() => {
     }
   }
 
+  //esta funcion dice si el tema actual es claro u oscuro
   function current() {
     return root.dataset.theme === "dark" ? "dark" : "light";
   }
 
+  //esta funcion cambia el icono y el texto del boton del tema
   function updateToggle(button) {
     const dark = current() === "dark";
     const label = dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
@@ -52,22 +54,25 @@ window.ArtfolioTheme = (() => {
     button.setAttribute("aria-pressed", String(dark));
   }
 
+  //esta funcion aplica el tema a la pagina y avisa que cambio
   function apply(theme) {
     root.dataset.theme = theme;
     document.querySelectorAll("[data-theme-toggle]").forEach(updateToggle);
     window.dispatchEvent(new CustomEvent("artfolio:theme", { detail: theme }));
   }
 
+  //esta funcion cambia entre claro y oscuro y guarda la eleccion
   function toggle() {
     const next = current() === "dark" ? "light" : "dark";
     try {
       localStorage.setItem(storageKey, next);
     } catch {
-      // Sin almacenamiento (modo privado) el cambio dura solo esta página.
+      //sin almacenamiento (modo privado) el cambio dura solo esta página
     }
     apply(next);
   }
 
+  //esta funcion crea el boton de luna o sol para cambiar el tema
   function createToggle() {
     const button = document.createElement("button");
     button.type = "button";
@@ -84,12 +89,12 @@ window.ArtfolioTheme = (() => {
     if (!savedTheme()) apply(event.matches ? "dark" : "light");
   });
 
-  // Sincroniza otras pestañas abiertas.
+  //sincroniza otras pestañas abiertas
   window.addEventListener("storage", (event) => {
     if (event.key === storageKey) apply(savedTheme() || (systemDark.matches ? "dark" : "light"));
   });
 
-  // Páginas sin barra de sesión (login, registro): botón flotante.
+  //páginas sin barra de sesión (login, registro): botón flotante
   document.addEventListener("DOMContentLoaded", () => {
     if (document.querySelector("[data-session-nav]")) return;
     const button = createToggle();

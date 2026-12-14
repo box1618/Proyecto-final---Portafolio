@@ -7,6 +7,7 @@ import { createAuthToken } from '../utils/auth.util';
 import { isValidEmail, isValidNewPassword, parseAdultBirthDate, PASSWORD_REQUIREMENTS } from '../utils/authValidation';
 import { findStudioArtist } from '../utils/studioArtist';
 
+//esta funcion regresa solo los datos basicos del usuario que se pueden enviar al navegador
 const publicUser = (user: { id: string; name: string; email: string; role: string }) => ({
   id: user.id,
   name: user.name,
@@ -14,6 +15,7 @@ const publicUser = (user: { id: string; name: string; email: string; role: strin
   role: user.role
 });
 
+//esta funcion convierte una obra del portafolio al formato de la api (con id en vez de _id)
 export function toPortfolioDto(work: IPortfolioWork) {
   return {
     id: String(work._id),
@@ -29,6 +31,7 @@ export function toPortfolioDto(work: IPortfolioWork) {
 
 type PortfolioDto = ReturnType<typeof toPortfolioDto>;
 
+//esta funcion arma el perfil completo, a los artistas les agrega banner, titulo y portafolio
 const profileUser = (user: HydratedDocument<IUser>): {
   id: string;
   name: string;
@@ -62,6 +65,7 @@ const profileUser = (user: HydratedDocument<IUser>): {
   };
 };
 
+//esta funcion quita el correo y los datos privados antes de mostrar un perfil a otros
 function publicProfile(profile: ReturnType<typeof profileUser>, includePortfolio = true) {
   return {
     id: profile.id,
@@ -81,12 +85,14 @@ function publicProfile(profile: ReturnType<typeof profileUser>, includePortfolio
   };
 }
 
+//esta funcion regresa el perfil de la cuenta que inicio sesion
 export const getMyProfile = async (_req: Request, res: Response) => {
   const user = await UserModel.findById(res.locals.userId);
   if (!user) return res.status(404).json({ error: 'No se encontró el perfil.' });
   return res.status(200).json({ user: profileUser(user) });
 };
 
+//esta funcion regresa el perfil del artista principal (la cuenta artista o admin mas antigua)
 export const getStudioArtistProfile = async (_req: Request, res: Response) => {
   const user = res.locals.userRole === 'artist'
     ? await UserModel.findById(res.locals.userId)
@@ -97,7 +103,7 @@ export const getStudioArtistProfile = async (_req: Request, res: Response) => {
   return res.status(200).json({ user: publicProfile(profileUser(user)) });
 };
 
-/** Lista pública de artistas (y administradores) para la página de inicio. */
+//esta funcion lista a los artistas (y admins) para la pagina de inicio, sin su portafolio
 export const listArtists = async (_req: Request, res: Response) => {
   const ownProfile = res.locals.userRole === 'artist' ? { _id: res.locals.userId } : {};
   const users = await UserModel.find({ role: { $in: ['artist', 'admin'] }, ...ownProfile })
@@ -105,6 +111,7 @@ export const listArtists = async (_req: Request, res: Response) => {
   return res.status(200).json({ artists: users.map((user) => publicProfile(profileUser(user), false)) });
 };
 
+//esta funcion regresa el perfil publico de cualquier usuario por su id
 export const getPublicProfile = async (req: Request, res: Response) => {
   try {
     const user = await UserModel.findById(req.params.id);
@@ -123,6 +130,7 @@ export const getPublicProfile = async (req: Request, res: Response) => {
   }
 };
 
+//esta funcion valida y guarda los cambios del perfil propio
 export const updateMyProfile = async (req: Request, res: Response) => {
   const data = req.body as Record<string, unknown> | undefined;
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -169,6 +177,7 @@ export const updateMyProfile = async (req: Request, res: Response) => {
   return res.status(200).json({ message: 'Perfil actualizado.', user: profileUser(user) });
 };
 
+//esta funcion registra una cuenta de cliente o artista (nunca admin) y regresa un token para entrar
 export const registerUser = async (req: Request, res: Response) => {
   const body: unknown = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -181,7 +190,7 @@ export const registerUser = async (req: Request, res: Response) => {
   const password = typeof data.password === 'string' ? data.password : '';
   const repeatPassword = typeof data.repeatPassword === 'string' ? data.repeatPassword : '';
   const birthDate = parseAdultBirthDate(data.birthDate);
-  // Tipo de cuenta elegido en el registro. Nunca se acepta 'admin' ni el campo 'role'.
+  //tipo de cuenta elegido en el registro, nunca se acepta 'admin' ni el campo 'role'
   const accountType = data.accountType === undefined ? 'client' : data.accountType;
 
   if (!name || name.length > 50) {
@@ -216,7 +225,7 @@ export const registerUser = async (req: Request, res: Response) => {
       passwordHash,
       birthDate,
       role: accountType,
-      // El nombre de usuario sirve de @handle inicial para el perfil público del artista.
+      //el nombre de usuario sirve de @handle inicial para el perfil público del artista
       ...(accountType === 'artist' ? { handle: toHandle(name) } : {})
     });
 
@@ -233,6 +242,7 @@ export const registerUser = async (req: Request, res: Response) => {
   }
 };
 
+//esta funcion revisa el correo y la contraseña y regresa el token de sesion
 export const loginUser = async (req: Request, res: Response) => {
   const body: unknown = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -258,7 +268,7 @@ export const loginUser = async (req: Request, res: Response) => {
   });
 };
 
-/** Convierte el nombre en un @handle válido (letras, números, punto, guion y guion bajo). */
+//esta funcion convierte el nombre en un @usuario valido (letras, numeros, punto, guion y guion bajo)
 function toHandle(name: string): string | undefined {
   const handle = name
     .normalize('NFD')
@@ -271,6 +281,7 @@ function toHandle(name: string): string | undefined {
   return handle || undefined;
 }
 
+//esta funcion revisa si mongodb marco un correo repetido (error 11000)
 function isDuplicateKeyError(error: unknown): boolean {
   return Boolean(
     error &&
@@ -280,6 +291,7 @@ function isDuplicateKeyError(error: unknown): boolean {
   );
 }
 
+//esta funcion revisa si el id que llego no tiene formato valido de mongodb
 function isCastError(error: unknown): boolean {
   return Boolean(error && typeof error === 'object' && 'name' in error && error.name === 'CastError');
 }

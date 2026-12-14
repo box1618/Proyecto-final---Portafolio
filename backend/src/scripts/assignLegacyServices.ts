@@ -4,6 +4,7 @@ import { loadEnv } from '../conf/env';
 import { UserModel } from '../models/User';
 import { ServiceListingModel } from '../models/ServiceListing';
 
+//esta funcion le asigna a un artista los servicios viejos que no tienen dueño (con --apply)
 async function assignLegacyServices() {
   loadEnv();
   const [email, mode] = process.argv.slice(2);

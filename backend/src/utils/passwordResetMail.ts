@@ -3,6 +3,7 @@ import type { getPasswordResetConfig } from '../conf/env';
 
 type Configuration = NonNullable<ReturnType<typeof getPasswordResetConfig>>;
 
+//esta funcion manda el correo con el enlace para recuperar la contraseña
 export async function sendPasswordResetMail(config: Configuration, to: string, link: URL) {
   const message = {
     from: config.from,

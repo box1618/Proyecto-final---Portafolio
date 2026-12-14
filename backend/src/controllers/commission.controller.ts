@@ -18,13 +18,15 @@ const transitions: Record<ICommission['status'], ICommission['status'][]> = {
   rejected: []
 };
 
+//esta funcion regresa el estado real de la comision, si ya tiene obra entregada cuenta como entregada
 function effectiveStatus(commission: Pick<ICommission, 'status' | 'delivery'>): ICommission['status'] {
-  // Entregas guardadas antes del estado explícito conservan su historial sin migración.
+  //entregas guardadas antes del estado explícito conservan su historial sin migración
   if (['accepted', 'in_progress'].includes(commission.status) &&
       (commission.delivery?.privateAsset || commission.delivery?.imageUrl)) return 'delivered';
   return commission.status;
 }
 
+//esta funcion arma lo que se responde de una comision segun el rol (referencias, estados posibles y entrega)
 function commissionResponse<T extends Pick<ICommission, '_id' | 'status' | 'delivery' | 'referenceImages'>>(commission: T, role: string) {
   const { delivery, ...dto } = toCommissionDto(commission);
   const status = effectiveStatus(commission);
@@ -38,6 +40,7 @@ function commissionResponse<T extends Pick<ICommission, '_id' | 'status' | 'deli
   };
 }
 
+//esta funcion crea la solicitud de comision del cliente con el precio guardado en la base de datos
 export const createCommission = async (req: Request, res: Response) => {
   const body: unknown = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -79,7 +82,7 @@ export const createCommission = async (req: Request, res: Response) => {
   }
 
   const artist = listing.artistId
-    ? await UserModel.findOne({ _id: listing.artistId, role: { $in: ['artist', 'admin'] } }).select('_id role')
+    ? await UserModel.findOne({ _id: listing.artistId, role: { $in: ['artist', 'admin'] } }).select('_id role name')
     : null;
   if (!artist) {
     return res.status(503).json({
@@ -117,11 +120,18 @@ export const createCommission = async (req: Request, res: Response) => {
       budget: commission.budget,
       status: commission.status,
       requestedAt: commission.requestedAt,
-      referenceImageCount: references.value.length
+      referenceImageCount: references.value.length,
+      //datos para el ticket de la solicitud; el precio sale del paquete guardado, no del navegador
+      serviceName: commission.serviceName,
+      packageName: commission.packageName,
+      packageDescription: commission.packageDescription,
+      packageDeliveryDays: commission.packageDeliveryDays,
+      artist: { id: String(artist._id), name: artist.name }
     }
   });
 };
 
+//esta funcion lista las comisiones: el cliente ve las suyas, el artista las que recibe y el admin todas
 export const getCommissions = async (_req: Request, res: Response) => {
   const userId = res.locals.userId as string;
   const role = res.locals.userRole as 'client' | 'artist' | 'admin';
@@ -138,7 +148,16 @@ export const getCommissions = async (_req: Request, res: Response) => {
   res.set('Cache-Control', 'private, no-store');
   const result = commissions.map((commission) => commissionResponse(commission, role));
   if (role === 'client') {
-    return res.status(200).json({ commissions: result });
+    //el cliente ve el nombre del artista (para su ticket); nunca su correo
+    const artistIds = [...new Set(commissions.map((commission) => String(commission.artistId)))];
+    const artists = await UserModel.find({ _id: { $in: artistIds } }).select('_id name').lean();
+    const artistsById = new Map(artists.map((artist) => [String(artist._id), { id: String(artist._id), name: artist.name }]));
+    return res.status(200).json({
+      commissions: result.map((commission) => ({
+        ...commission,
+        artist: artistsById.get(String(commission.artistId)) ?? null
+      }))
+    });
   }
 
   const clientIds = [...new Set(commissions.map((commission) => String(commission.clientId)))];
@@ -158,6 +177,7 @@ export const getCommissions = async (_req: Request, res: Response) => {
   });
 };
 
+//esta funcion cambia el estado de una comision solo si la transicion esta permitida
 export const updateCommissionStatus = async (req: Request, res: Response) => {
   const body: unknown = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -212,6 +232,7 @@ export const updateCommissionStatus = async (req: Request, res: Response) => {
   });
 };
 
+//esta funcion guarda la imagen de la obra terminada que el artista le entrega al cliente
 export const deliverCommission = async (req: Request, res: Response) => {
   const commissionId = req.params.id;
   if (typeof commissionId !== 'string' || !Types.ObjectId.isValid(commissionId)) {

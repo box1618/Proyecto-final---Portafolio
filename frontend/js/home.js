@@ -1,4 +1,4 @@
-// Página de inicio: artistas disponibles y todas las comisiones abiertas.
+//página de inicio: artistas disponibles y todas las comisiones abiertas
 const homeStatus = document.querySelector("#home-status");
 const artistGrid = document.querySelector("#artist-grid");
 const workGrid = document.querySelector("#work-grid");
@@ -12,6 +12,7 @@ let artistsById = new Map();
 let selectedCategory = ALL;
 let viewer = null;
 
+//esta funcion crea un elemento html con su clase y su texto
 function el(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -19,16 +20,19 @@ function el(tag, className, text) {
   return element;
 }
 
+//esta funcion arma el enlace a la pagina del artista
 function artistHref(artist) {
   return `../index.html?id=${encodeURIComponent(artist.id)}`;
 }
 
+//esta funcion elige uno de los 4 fondos decorativos segun el texto
 function toneFor(text) {
   let hash = 0;
   for (const char of String(text || "")) hash = (hash * 31 + char.charCodeAt(0)) % 997;
   return (hash % 4) + 1;
 }
 
+//esta funcion crea el circulo con la foto del artista o sus iniciales
 function avatarCircle(artist, className) {
   const circle = el("span", className);
   circle.setAttribute("aria-hidden", "true");
@@ -44,15 +48,18 @@ function avatarCircle(artist, className) {
   return circle;
 }
 
+//esta funcion quita acentos y mayusculas para que el buscador encuentre mejor
 function normalize(text) {
   return String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
+//esta funcion revisa si algun texto coincide con lo que se escribio en el buscador
 function matchesSearch(...fields) {
   const query = normalize(searchInput.value.trim());
   return !query || fields.some((field) => normalize(field).includes(query));
 }
 
+//esta funcion crea la tarjeta de un artista con su banner, foto y cuantas comisiones tiene
 function createArtistCard(artist, serviceCount) {
   const card = el("article", "artist-card");
 
@@ -86,6 +93,7 @@ function createArtistCard(artist, serviceCount) {
   return card;
 }
 
+//esta funcion crea la tarjeta de una comision con imagen, artista y precio
 function createWorkCard(service) {
   const artist = artistsById.get(service.artistId);
   const card = el("article", "work-card");
@@ -107,7 +115,7 @@ function createWorkCard(service) {
 
   const footer = el("div", "work-footer");
   if (artist) {
-    // Enlace propio por encima del enlace de la tarjeta: lleva a la página del artista.
+    //enlace propio por encima del enlace de la tarjeta: lleva a la página del artista
     const artistLink = el("a", "work-artist");
     artistLink.href = artistHref(artist);
     artistLink.append(avatarCircle(artist, "work-artist-avatar"), el("span", "", artist.name));
@@ -123,6 +131,7 @@ function createWorkCard(service) {
   return card;
 }
 
+//esta funcion pinta los botones para filtrar las comisiones por categoria
 function renderCategories() {
   const categories = [ALL, ...new Set(services.map((service) => service.category))];
   categoryChips.replaceChildren(...categories.map((category) => {
@@ -138,6 +147,7 @@ function renderCategories() {
   }));
 }
 
+//esta funcion pinta las tarjetas de los artistas que coinciden con la busqueda
 function renderArtists() {
   const counts = new Map();
   services.forEach((service) => counts.set(service.artistId, (counts.get(service.artistId) || 0) + 1));
@@ -147,6 +157,7 @@ function renderArtists() {
   if (!visible.length) artistGrid.append(el("p", "home-empty", "No encontramos artistas con esa búsqueda."));
 }
 
+//esta funcion pinta las comisiones que coinciden con la categoria y la busqueda
 function renderWorks() {
   const visible = services.filter((service) => {
     const artist = artistsById.get(service.artistId);
@@ -158,6 +169,7 @@ function renderWorks() {
   if (!visible.length) workGrid.append(el("p", "home-empty", "No hay comisiones que coincidan."));
 }
 
+//esta funcion saluda al usuario por su nombre si inicio sesion
 function greet() {
   const firstName = viewer?.name?.split(/\s+/)[0];
   if (!firstName) return;
@@ -166,6 +178,7 @@ function greet() {
   greeting.hidden = false;
 }
 
+//esta funcion carga los artistas y los servicios al abrir la pagina de inicio
 async function loadHome() {
   try {
     viewer = await Artfolio.sessionUser();

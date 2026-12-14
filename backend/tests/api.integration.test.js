@@ -606,6 +606,16 @@ test("catalog commission uses the stored package price instead of a client price
   const commission = (await response.json()).commission;
   assert.equal(commission.budget, 95);
   assert.equal(commission.title, "Updated portrait");
+  // Datos del ticket que muestra el frontend al solicitar.
+  assert.equal(commission.serviceName, "Updated portrait");
+  assert.equal(commission.packageName, serviceListing.packages[0].name);
+  assert.equal(commission.packageDeliveryDays, serviceListing.packages[0].deliveryDays);
+  assert.deepEqual(commission.artist, { id: artist.id, name: "Integration Artist" });
+
+  // La lista del cliente incluye el nombre del artista, pero nunca su correo.
+  const list = await fetch(`${baseUrl}/api/commissions`, { headers: authHeaders(clientToken) });
+  const listed = (await list.json()).commissions.find((item) => item.id === commission.id);
+  assert.deepEqual(listed.artist, { id: artist.id, name: "Integration Artist" });
 });
 
 const originalUploadStream = cloudinary.uploader.upload_stream;

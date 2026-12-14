@@ -16,7 +16,7 @@ export interface ICommission extends Document {
   serviceDescription?: string;
   serviceRules?: string[];
   serviceImages?: string[];
-  /** Imágenes de referencia que adjunta el cliente (máx. 10). */
+  //imágenes de referencia que adjunta el cliente (máx. 10)
   referenceImages: string[];
   packageName?: string;
   packageDescription?: string;

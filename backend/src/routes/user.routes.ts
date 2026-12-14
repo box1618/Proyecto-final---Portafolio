@@ -35,6 +35,7 @@ const profileImageUpload = multer({
   }
 });
 
+//esta funcion recibe la imagen del formulario con multer y responde un mensaje claro si no es valida
 function handleProfileImageUpload(fieldName: 'avatar' | 'banner' | 'image'): RequestHandler {
   return (req, res, next) => {
     profileImageUpload.single(fieldName)(req, res, (error: unknown) => {

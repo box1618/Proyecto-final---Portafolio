@@ -11,11 +11,13 @@ if (authSwitch && returnPath) {
   authSwitch.href = href.href;
 }
 
+//esta funcion revisa que la pagina a la que se regresa despues del login este permitida
 function validReturnPath() {
   const returnTo = authParams.get("returnTo");
   return returnTo && RETURN_PATH.test(returnTo) ? returnTo : null;
 }
 
+//esta funcion decide a donde mandar al usuario despues de entrar segun su rol
 function destinationFor(user) {
   const returnTo = returnPath;
   if (returnTo) {
@@ -29,6 +31,7 @@ function destinationFor(user) {
   return Artfolio.dashboardPath(user);
 }
 
+//esta funcion conecta los botones del ojito para mostrar u ocultar la contraseña
 function wirePasswordToggles() {
   authForm.querySelectorAll(".password-toggle").forEach((button) => {
     const input = button.parentElement.querySelector("input");
@@ -43,12 +46,14 @@ function wirePasswordToggles() {
   });
 }
 
+//esta funcion conecta el medidor de seguridad de la contraseña del registro
 function wirePasswordStrength() {
   const passwordInput = authForm.querySelector("#password");
   const bars = authForm.querySelectorAll(".strength-bars .bar");
   const label = document.querySelector("#strength-label");
   if (!passwordInput || !bars.length) return;
 
+  //esta funcion calcula que tan segura es la contraseña y pinta las barras
   const update = () => {
     const value = passwordInput.value;
     let score = 0;
@@ -86,14 +91,14 @@ if (Artfolio.getToken()) {
       if (result.user) window.location.replace(destinationFor(result.user));
     })
     .catch((error) => {
-      // A stale token is cleared by the API helper; the form stays usable.
+      //si el token ya no sirve api.js lo borra y el formulario sigue funcionando
       if (error && error.expired && authStatus.hidden && Artfolio.consumeSessionExpired()) {
         Artfolio.showStatus(authStatus, "Tu sesión expiró. Inicia sesión de nuevo para continuar.", "error");
       }
     });
 }
 
-// register.html?tipo=artista deja preseleccionada la cuenta de artista.
+//register.html?tipo=artista deja preseleccionada la cuenta de artista
 if (authForm.dataset.authForm === "register" && authParams.get("tipo") === "artista") {
   const artistOption = authForm.querySelector('input[name="accountType"][value="artist"]');
   if (artistOption) artistOption.checked = true;
@@ -141,7 +146,7 @@ authForm.addEventListener("submit", async (event) => {
     });
 
     if (mode === "register") {
-      // El registro ya devuelve un token: se abre la sesión y se va al panel del rol elegido.
+      //el registro ya devuelve un token: se abre la sesión y se va al panel del rol elegido
       Artfolio.setToken(result.token, false, result.user);
       window.location.assign(destinationFor(result.user || {}));
       return;

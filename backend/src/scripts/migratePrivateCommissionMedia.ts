@@ -6,6 +6,7 @@ import { getCloudinaryConfig, loadEnv } from '../conf/env';
 import { CommissionModel } from '../models/Commission';
 import { configureCommissionMedia } from '../utils/privateCommissionMedia';
 
+//esta funcion revisa si una url es una imagen publica de cloudinary y calcula a donde moverla
 function publicImage(url: string, cloud: string, folder: 'references' | 'deliveries') {
   const prefix = `https://res.cloudinary.com/${cloud}/image/upload/`;
   if (!url.startsWith(prefix)) return null;
@@ -19,6 +20,7 @@ function publicImage(url: string, cloud: string, folder: 'references' | 'deliver
   return { publicId, format, destination: `artfolio/${folder}/legacy/${suffix}` };
 }
 
+//esta funcion mueve una imagen de cloudinary para que sea privada (authenticated)
 async function makePrivate(asset: NonNullable<ReturnType<typeof publicImage>>) {
   let result: { public_id: string; type: string; format: string };
   try {
@@ -30,7 +32,7 @@ async function makePrivate(asset: NonNullable<ReturnType<typeof publicImage>>) {
       invalidate: true
     });
   } catch {
-    // Si se interrumpió después de renombrar, reanuda desde el destino.
+    //si se interrumpió después de renombrar, reanuda desde el destino
     result = await cloudinary.api.resource(asset.destination, { type: 'authenticated', resource_type: 'image' });
   }
   if (result.public_id !== asset.destination || result.type !== 'authenticated' || !result.format) {
@@ -39,6 +41,7 @@ async function makePrivate(asset: NonNullable<ReturnType<typeof publicImage>>) {
   return `${result.public_id}.${result.format}`;
 }
 
+//esta funcion revisa las comisiones viejas y vuelve privadas sus referencias y entregas (con --apply)
 async function migrate() {
   loadEnv();
   const args = process.argv.slice(2);
@@ -89,7 +92,7 @@ async function migrate() {
 
 void migrate()
   .catch((error: unknown) => {
-    // Las respuestas del proveedor no deben imprimir URLs o credenciales.
+    //las respuestas del proveedor no deben imprimir URLs o credenciales
     console.error(error instanceof Error ? error.message : 'No se pudo migrar una imagen privada.');
     process.exitCode = 1;
   })

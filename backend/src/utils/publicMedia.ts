@@ -4,6 +4,7 @@ import { HttpError } from './httpError';
 import { MediaImageModel } from '../models/MediaImage';
 import { MEDIA_ID, saveMongoImage } from './mongoMedia';
 
+//esta funcion guarda una imagen publica (perfil, servicio o portafolio) en mongodb o en cloudinary
 export async function uploadPublicImage(buffer: Buffer, folder: string): Promise<string> {
   if (getMediaStorage() === 'mongo') {
     const asset = await saveMongoImage(buffer, 'public');
@@ -27,6 +28,7 @@ export async function uploadPublicImage(buffer: Buffer, folder: string): Promise
   });
 }
 
+//esta funcion borra una imagen publica guardada en mongodb
 export async function discardPublicImage(url: string): Promise<void> {
   const prefix = '/api/media/public/';
   if (!url.startsWith(prefix) || !MEDIA_ID.test(url.slice(prefix.length))) return;

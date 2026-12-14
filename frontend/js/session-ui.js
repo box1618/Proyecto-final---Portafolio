@@ -1,14 +1,16 @@
-// Barra de sesión de la esquina superior.
-// Sin sesión: botón de tema + "Iniciar sesión" / "Crear cuenta".
-// Con sesión: un círculo con la foto (o iniciales) que abre un menú de cuenta.
+//esta funcion pinta la barra de sesion de la esquina
+//sin sesion muestra el boton de tema, iniciar sesion y crear cuenta
+//con sesion muestra el circulo con la foto que abre el menu de la cuenta
 (() => {
   const navs = document.querySelectorAll("[data-session-nav]");
   if (!navs.length) return;
 
   const base = document.body.dataset.base || "";
+  //esta funcion arma la ruta a una pagina de la carpeta pages
   const page = (file) => `${base}pages/${file}`;
   const loginHref = page("login.html");
   const registerHref = page("register.html");
+  //esta funcion regresa el icono svg indicado
   const icon = (name) => (window.ArtfolioTheme ? window.ArtfolioTheme.icon(name) : "");
   let menuCount = 0;
   const artistPages = [
@@ -18,9 +20,12 @@
     ["profile", "userPen", "Editar perfil", "edit-profile.html"],
     ["public", "palette", "Perfil público", null]
   ];
+  //esta funcion arma el enlace al perfil publico del usuario
   const publicProfile = (user) => `${base}index.html?id=${encodeURIComponent(user.id)}`;
+  //esta funcion arma el enlace de una opcion del menu del artista
   const artistLink = (file, user) => file ? page(file) : publicProfile(user);
 
+  //esta funcion crea un enlace con su clase y su texto
   function link(className, href, text) {
     const anchor = document.createElement("a");
     anchor.className = className;
@@ -29,10 +34,12 @@
     return anchor;
   }
 
+  //esta funcion crea el boton para cambiar entre modo claro y oscuro
   function themeToggle() {
     return window.ArtfolioTheme ? [window.ArtfolioTheme.createToggle()] : [];
   }
 
+  //esta funcion crea el circulo con la foto del usuario o sus iniciales
   function avatar(user, className) {
     const circle = document.createElement("span");
     circle.className = className;
@@ -48,6 +55,7 @@
     return circle;
   }
 
+  //esta funcion crea una opcion del menu con su icono
   function menuItem(iconName, text, href) {
     const item = document.createElement(href ? "a" : "button");
     item.className = "account-item";
@@ -58,6 +66,7 @@
     return item;
   }
 
+  //esta funcion regresa las opciones del menu segun si es cliente o artista
   function menuLinks(user) {
     if (Artfolio.isArtist(user)) {
       const links = artistPages.map(([, symbol, label, file]) => menuItem(symbol, label, artistLink(file, user)));
@@ -71,6 +80,7 @@
     ];
   }
 
+  //esta funcion crea el interruptor de modo oscuro dentro del menu
   function themeItem() {
     const item = menuItem("moon", "Modo oscuro");
     item.setAttribute("role", "switch");
@@ -78,6 +88,7 @@
     state.className = "account-switch";
     state.setAttribute("aria-hidden", "true");
     item.append(state);
+    //esta funcion actualiza el interruptor cuando cambia el tema
     const sync = () => {
       item.setAttribute("aria-checked", String(window.ArtfolioTheme?.current() === "dark"));
     };
@@ -87,6 +98,7 @@
     return item;
   }
 
+  //esta funcion crea la linea que separa las secciones del menu
   function separator() {
     const line = document.createElement("div");
     line.className = "account-separator";
@@ -94,6 +106,7 @@
     return line;
   }
 
+  //esta funcion crea el circulo del avatar y el menu desplegable de la cuenta
   function accountMenu(user) {
     menuCount += 1;
     const menuId = `account-menu-${menuCount}`;
@@ -141,6 +154,7 @@
     dropdown.append(header, ...menuLinks(user), separator(), themeItem(), separator(), logout);
     wrapper.append(trigger, dropdown);
 
+    //esta funcion abre o cierra el menu de la cuenta
     function setOpen(open) {
       dropdown.hidden = !open;
       trigger.setAttribute("aria-expanded", String(open));
@@ -167,6 +181,7 @@
     return wrapper;
   }
 
+  //esta funcion pinta la barra de sesion segun si hay usuario o no
   function render(user) {
     document.querySelectorAll("[data-own-profile]").forEach((link) => {
       link.href = Artfolio.isArtist(user) ? publicProfile(user) : page("home.html");
@@ -204,6 +219,7 @@
     });
   }
 
+  //esta funcion muestra comprobando sesion mientras responde el backend
   function renderChecking() {
     navs.forEach((nav) => {
       nav.replaceChildren();
@@ -218,7 +234,7 @@
   window.addEventListener("artfolio:profile-updated", (event) => render(event.detail));
   window.addEventListener("storage", (event) => {
     if (event.storageArea !== localStorage || Artfolio.getToken() === token) return;
-    // Re-run each page's access checks before displaying the new session.
+    //se vuelven a revisar los permisos de la pagina antes de mostrar la nueva sesion
     window.dispatchEvent(new Event("artfolio:shared-session-change"));
     window.location.reload();
   });

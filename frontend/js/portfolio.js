@@ -1,4 +1,4 @@
-// Portafolio público: obras colgadas en una pared de galería.
+//portafolio público: obras colgadas en una pared de galería
 const portfolioParams = new URLSearchParams(window.location.search);
 const portfolioId = portfolioParams.get("id");
 const gallery = document.querySelector("#portfolio-gallery");
@@ -7,6 +7,7 @@ const portfolioArtist = document.querySelector("#portfolio-artist");
 const portfolioCount = document.querySelector("#portfolio-count");
 const managePortfolioLink = document.querySelector("#manage-portfolio-link");
 
+//esta funcion crea el marco de la obra con su imagen y la placa con titulo, año y tecnica
 function workMedia(work) {
   const frame = document.createElement("figure");
   frame.className = "gallery-frame";
@@ -48,6 +49,7 @@ function workMedia(work) {
   return frame;
 }
 
+//esta funcion crea el cuadro colgado (clavo, alambre y marco) de una obra
 function createPiece(work) {
   const piece = document.createElement("article");
   piece.className = "gallery-piece";
@@ -70,6 +72,7 @@ function createPiece(work) {
   return piece;
 }
 
+//esta funcion pinta todas las obras del artista en la galeria
 function renderPortfolio(user) {
   const works = Array.isArray(user.portfolio) ? user.portfolio : [];
   portfolioArtist.textContent = `de ${user.name}`;
@@ -90,6 +93,7 @@ function renderPortfolio(user) {
   }
 }
 
+//esta funcion carga el portafolio del artista de la url y muestra los enlaces que correspondan
 async function loadPortfolio() {
   if (!portfolioId) {
     window.location.replace("home.html#artists");

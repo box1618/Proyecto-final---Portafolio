@@ -580,3 +580,225 @@ textarea:focus-visible {
     font-size: 9px;
   }
 }
+
+/* ---------- Ticket de solicitud (js/ticket.js) ---------- */
+
+.ticket-dialog {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.ticket-dialog::backdrop {
+  background: rgba(20, 18, 15, .62);
+  backdrop-filter: blur(3px);
+}
+
+.ticket {
+  position: relative;
+  padding: 26px 26px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-soft);
+  box-shadow: var(--shadow);
+  font-family: var(--font-body);
+}
+
+.ticket-header {
+  padding-bottom: 16px;
+  border-bottom: 2px dashed var(--line-strong);
+  text-align: center;
+}
+
+.ticket-brand {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.ticket-brand span { color: var(--accent); font-style: italic; font-weight: 400; }
+
+.ticket-header h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.ticket-folio {
+  margin: 8px 0 2px;
+  color: var(--accent);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.ticket-date { color: var(--muted); font-size: 12px; }
+
+.ticket-status {
+  width: fit-content;
+  margin: 14px auto 4px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.ticket-details {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0;
+}
+
+.ticket-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.ticket-row dt { color: var(--muted); }
+
+.ticket-row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.ticket-items {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px dashed var(--line-strong);
+  font-size: 13px;
+}
+
+.ticket-items th {
+  padding: 10px 0 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.ticket-items td { padding: 6px 0; vertical-align: top; }
+
+.ticket-items th:nth-child(2),
+.ticket-items td:nth-child(2) { width: 50px; text-align: center; }
+
+.ticket-items th:last-child,
+.ticket-items td:last-child { text-align: right; white-space: nowrap; }
+
+.ticket-items small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ticket-totals {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--line-strong);
+}
+
+.ticket-subtotal,
+.ticket-total {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 4px;
+}
+
+.ticket-subtotal { color: var(--muted); font-size: 13px; }
+
+.ticket-total {
+  align-items: baseline;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ticket-total strong {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 28px;
+}
+
+.ticket-note {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.ticket-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.ticket-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: 700 11px/1.2 var(--font-body);
+  letter-spacing: .1em;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.ticket-button:hover { border-color: var(--accent); color: var(--accent); }
+
+.ticket-button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-dark);
+}
+
+.ticket-button.primary:hover { background: var(--accent-dark); color: var(--on-dark); }
+
+.ticket-open-button { margin-top: 10px; }
+
+/* Al imprimir solo sale el ticket, en blanco y negro legible. */
+@media print {
+  body.ticket-open > *:not(.ticket-dialog) { display: none !important; }
+  body.ticket-open { background: #fff !important; }
+  body.ticket-open::before { display: none; }
+  .ticket-dialog { position: static; width: 100%; max-height: none; overflow: visible; }
+  .ticket-dialog::backdrop { background: none; }
+  .ticket {
+    /* Colores claros fijos aunque la página esté en modo oscuro. */
+    --ink: #1d1b17;
+    --muted: #5f584c;
+    --accent: #b2442c;
+    --accent-soft: #f6e6e1;
+    --line: #cccccc;
+    --line-strong: #999999;
+    --paper: #ffffff;
+    --paper-soft: #ffffff;
+    max-width: 420px;
+    margin: 0 auto;
+    border-color: #999;
+    background: #fff;
+    box-shadow: none;
+    color: var(--ink);
+  }
+  .ticket-actions { display: none; }
+}
