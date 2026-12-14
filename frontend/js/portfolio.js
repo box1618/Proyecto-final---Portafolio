@@ -110,9 +110,6 @@ async function loadPortfolio() {
     }
     const result = await Artfolio.request(`/users/${id}`);
     if (!Artfolio.isArtist(result.user)) throw new Error("No se encontró el portafolio de este artista.");
-    const about = document.querySelector("[data-portfolio-about]");
-    about.href = `../index.html${query}#about`;
-    about.hidden = false;
     document.querySelector(".profile-tabs [aria-current='page']").href = `portfolio.html${query}`;
     portfolioStatus.hidden = true;
     renderPortfolio(result.user);
