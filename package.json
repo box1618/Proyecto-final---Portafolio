@@ -2,6 +2,9 @@
   "name": "proyecto-final-portafolio",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "ts-node --project backend/tsconfig.json backend/src/server.ts",
     "start": "node backend/dist/server.js",

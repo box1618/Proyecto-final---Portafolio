@@ -5,7 +5,14 @@ const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const { v2: cloudinary } = require("cloudinary");
 
-const { getCloudinaryConfig, getJwtSecret, getMongoUri, validateEnv } = require("../dist/conf/env");
+const {
+  getCloudinaryConfig,
+  getFrontendApiBaseUrl,
+  getJwtSecret,
+  getMongoUri,
+  shouldServeFrontend,
+  validateEnv
+} = require("../dist/conf/env");
 const { HttpError } = require("../dist/utils/httpError");
 const { errorHandler } = require("../dist/middleware/error.middleware");
 const { verifyAuthToken } = require("../dist/utils/auth.util");
@@ -138,6 +145,61 @@ test("environment helpers cover required and optional values", async () => {
   });
   await withEnv({ PORT: "3000", MONGO_URI: "mongodb://127.0.0.1:27017/unit", JWT_SECRET: "short" }, () => {
     assert.throws(() => validateEnv(), /32 caracteres/);
+  });
+});
+
+test("production environment helpers validate the integrated frontend", async () => {
+  await withEnv({ NODE_ENV: "production", SERVE_FRONTEND: undefined }, () => {
+    assert.equal(shouldServeFrontend(), true);
+  });
+  await withEnv({ NODE_ENV: "development", SERVE_FRONTEND: undefined }, () => {
+    assert.equal(shouldServeFrontend(), false);
+  });
+  await withEnv({ NODE_ENV: "production", SERVE_FRONTEND: "false" }, () => {
+    assert.equal(shouldServeFrontend(), false);
+  });
+  await withEnv({ NODE_ENV: "development", SERVE_FRONTEND: "true" }, () => {
+    assert.equal(shouldServeFrontend(), true);
+  });
+  await withEnv({ SERVE_FRONTEND: "yes" }, () => {
+    assert.throws(() => shouldServeFrontend(), /SERVE_FRONTEND/);
+  });
+
+  await withEnv({ FRONTEND_API_BASE_URL: undefined }, () => {
+    assert.equal(getFrontendApiBaseUrl(), "/api");
+  });
+  await withEnv({ FRONTEND_API_BASE_URL: "/api" }, () => {
+    assert.equal(getFrontendApiBaseUrl(), "/api");
+  });
+  await withEnv({
+    NODE_ENV: "production",
+    FRONTEND_API_BASE_URL: "https://api.example.com/api"
+  }, () => {
+    assert.equal(getFrontendApiBaseUrl(), "https://api.example.com/api");
+  });
+  await withEnv({
+    NODE_ENV: "development",
+    FRONTEND_API_BASE_URL: "http://localhost:3000/api"
+  }, () => {
+    assert.equal(getFrontendApiBaseUrl(), "http://localhost:3000/api");
+  });
+  await withEnv({
+    NODE_ENV: "production",
+    FRONTEND_API_BASE_URL: "http://api.example.com/api"
+  }, () => {
+    assert.throws(() => getFrontendApiBaseUrl(), /HTTPS/);
+  });
+  await withEnv({
+    NODE_ENV: "development",
+    FRONTEND_API_BASE_URL: "ftp://api.example.com/api"
+  }, () => {
+    assert.throws(() => getFrontendApiBaseUrl(), /HTTP/);
+  });
+  await withEnv({
+    NODE_ENV: "development",
+    FRONTEND_API_BASE_URL: "https://user:secret@api.example.com/api"
+  }, () => {
+    assert.throws(() => getFrontendApiBaseUrl(), /credenciales/);
   });
 });
 

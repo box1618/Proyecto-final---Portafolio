@@ -1,0 +1,29 @@
+# Blueprint de Render: un único servicio web publica el API y el frontend.
+services:
+  - type: web
+    name: artfolio
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/ready
+    autoDeployTrigger: checksPass
+    envVars:
+      # Entorno de producción y frontend integrado en el mismo proceso.
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_FRONTEND
+        value: "true"
+      # Render coloca un proxy delante del proceso.
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: BCRYPT_SALT_ROUNDS
+        value: "12"
+      - key: MEDIA_STORAGE
+        value: mongo
+      # Render solicita la URI y genera un secreto persistente para JWT.
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
