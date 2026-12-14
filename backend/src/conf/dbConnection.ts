@@ -1,9 +1,10 @@
-//archivo de configuración de la conexión a la base de datos, establece la conexión con MongoDB usando Mongoose
+// Configuración de la conexión a MongoDB mediante Mongoose.
 import mongoose from 'mongoose';
 import { getMongoUri } from './env';
 
-//esta funcion se conecta a la base de datos de mongodb con la uri del .env
+// Conecta con MongoDB usando la URI definida en las variables de entorno.
 export const connectDB = async () => {
+  // Abre la conexión y conserva el host para el mensaje de arranque.
   const conn = await mongoose.connect(getMongoUri());
   console.log(`MongoDB conectado: ${conn.connection.host}`);
 };

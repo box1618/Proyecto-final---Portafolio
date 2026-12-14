@@ -6,7 +6,7 @@ import { getCloudinaryConfig, loadEnv } from '../conf/env';
 import { CommissionModel } from '../models/Commission';
 import { configureCommissionMedia } from '../utils/privateCommissionMedia';
 
-//esta funcion revisa si una url es una imagen publica de cloudinary y calcula a donde moverla
+// Comprueba si una URL es una imagen pública de Cloudinary y calcula su destino.
 function publicImage(url: string, cloud: string, folder: 'references' | 'deliveries') {
   const prefix = `https://res.cloudinary.com/${cloud}/image/upload/`;
   if (!url.startsWith(prefix)) return null;
@@ -20,7 +20,7 @@ function publicImage(url: string, cloud: string, folder: 'references' | 'deliver
   return { publicId, format, destination: `artfolio/${folder}/legacy/${suffix}` };
 }
 
-//esta funcion mueve una imagen de cloudinary para que sea privada (authenticated)
+// Mueve una imagen de Cloudinary al tipo "authenticated" para hacerla privada.
 async function makePrivate(asset: NonNullable<ReturnType<typeof publicImage>>) {
   let result: { public_id: string; type: string; format: string };
   try {
@@ -32,7 +32,7 @@ async function makePrivate(asset: NonNullable<ReturnType<typeof publicImage>>) {
       invalidate: true
     });
   } catch {
-    //si se interrumpió después de renombrar, reanuda desde el destino
+    // Si el proceso se interrumpió después de renombrar, reanuda desde el destino.
     result = await cloudinary.api.resource(asset.destination, { type: 'authenticated', resource_type: 'image' });
   }
   if (result.public_id !== asset.destination || result.type !== 'authenticated' || !result.format) {
@@ -41,7 +41,7 @@ async function makePrivate(asset: NonNullable<ReturnType<typeof publicImage>>) {
   return `${result.public_id}.${result.format}`;
 }
 
-//esta funcion revisa las comisiones viejas y vuelve privadas sus referencias y entregas (con --apply)
+// Revisa las comisiones antiguas y hace privadas sus referencias y entregas (con --apply).
 async function migrate() {
   loadEnv();
   const args = process.argv.slice(2);
@@ -92,7 +92,7 @@ async function migrate() {
 
 void migrate()
   .catch((error: unknown) => {
-    //las respuestas del proveedor no deben imprimir URLs o credenciales
+    // Los mensajes del proveedor no deben imprimir URL ni credenciales.
     console.error(error instanceof Error ? error.message : 'No se pudo migrar una imagen privada.');
     process.exitCode = 1;
   })

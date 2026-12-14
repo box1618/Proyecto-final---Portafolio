@@ -1,3 +1,4 @@
+// Editor de servicios del artista: ficha, paquetes, imágenes y publicación.
 const serviceForm = document.querySelector("#service-form");
 const editorStatus = document.querySelector("#editor-status");
 const listStatus = document.querySelector("#list-status");
@@ -21,17 +22,26 @@ const saveButton = serviceForm.querySelector(".save-button");
 const newButton = document.querySelector("#new-service-button");
 const cancelButton = document.querySelector("#cancel-edit-button");
 const addPackageButton = document.querySelector("#add-package-button");
+// Límite de paquetes que puede tener un servicio.
 const MAX_PACKAGES = 5;
+// Imágenes ya guardadas del servicio que se está editando.
 let serviceImages = [];
+// Servicios del artista cargados desde la API.
 let services = [];
+// Evita enviar dos veces las imágenes mientras se suben.
 let uploadingImages = false;
+// Evita guardar el servicio dos veces seguidas.
 let saving = false;
+// Indica si la sesión tiene permiso para editar servicios.
 let authorized = false;
+// Paso visible del editor.
 let activeStep = 0;
+// Indica si hay cambios sin guardar en el editor.
 let dirty = false;
+// Indica si el artista escribió una dirección propia.
 let customSlug = false;
 
-//esta funcion crea un campo del formulario de un paquete con su etiqueta
+// Crea un campo del formulario de un paquete con su etiqueta.
 function buildPackageField(labelText, name, value, type, attributes) {
   const label = document.createElement("label");
   label.textContent = labelText;
@@ -46,9 +56,9 @@ function buildPackageField(labelText, name, value, type, attributes) {
   return label;
 }
 
-//esta funcion lee los datos que se escribieron en la tarjeta de un paquete
+// Lee los datos escritos en la tarjeta de un paquete.
 function readPackage(card) {
-  //esta funcion lee el valor de un campo del paquete sin espacios
+  // Lee el valor de un campo del paquete y elimina los espacios.
   const value = (name) => card.querySelector(`[data-package-field="${name}"]`).value.trim();
   return {
     name: value("name"),
@@ -59,7 +69,7 @@ function readPackage(card) {
   };
 }
 
-//esta funcion arma el resumen del paquete con precio y dias de entrega
+// Construye el resumen del paquete con precio y días de entrega.
 function packageFacts({ price, deliveryDays }) {
   return [
     price > 0 ? Artfolio.formatPrice(price) : "",
@@ -67,7 +77,7 @@ function packageFacts({ price, deliveryDays }) {
   ].filter(Boolean).join(" · ");
 }
 
-//esta funcion actualiza el titulo y el resumen de cada paquete
+// Actualiza el título y el resumen de cada paquete.
 function renderPackageSummaries() {
   const cards = [...packageList.children];
   cards.forEach((card, index) => {
@@ -80,7 +90,7 @@ function renderPackageSummaries() {
   addPackageButton.disabled = cards.length >= MAX_PACKAGES;
 }
 
-//esta funcion agrega la tarjeta para editar un paquete nuevo
+// Agrega la tarjeta para editar un paquete nuevo.
 function addPackageEditor(packageData = {}, open = true) {
   const card = document.createElement("details");
   card.className = "package-card";
@@ -119,7 +129,7 @@ function addPackageEditor(packageData = {}, open = true) {
   return card;
 }
 
-//esta funcion pinta las imagenes del servicio con su boton para quitar
+// Pinta las imágenes del servicio con su botón para quitarlas.
 function renderImages() {
   imageList.replaceChildren();
   serviceImages.forEach((url, index) => {
@@ -143,7 +153,7 @@ function renderImages() {
   });
 }
 
-//esta funcion bloquea los botones mientras se guarda o se suben imagenes
+// Bloquea los botones mientras se guarda o se suben imágenes.
 function updateControls() {
   const busy = uploadingImages || saving || !authorized;
   for (const button of [...stepButtons, nextButton, previousButton, saveButton, newButton, cancelButton,
@@ -154,13 +164,13 @@ function updateControls() {
   imageFiles.disabled = busy;
 }
 
-//esta funcion cambia el texto del boton guardar segun el caso
+// Cambia el texto del botón de guardado según el caso.
 function updateSaveLabel() {
   saveButton.textContent = saving ? "Guardando…" : serviceIdInput.value ? "Guardar cambios"
     : activeInput.checked ? "Publicar servicio" : "Guardar oculto";
 }
 
-//esta funcion muestra el paso del editor indicado y arma el resumen del ultimo paso
+// Muestra el paso indicado del editor y prepara el resumen del último paso.
 function showStep(index, focus = true) {
   activeStep = index;
   steps.forEach((step, position) => { step.hidden = position !== index; });
@@ -186,7 +196,7 @@ function showStep(index, focus = true) {
   if (focus) steps[index].querySelector("h3").focus();
 }
 
-//esta funcion genera el identificador del servicio a partir del titulo
+// Genera el identificador del servicio a partir del título.
 function updateSlug() {
   if (customSlug || serviceIdInput.value) return;
   slugInput.value = titleInput.value.normalize("NFD").replace(/\p{Diacritic}/gu, "")
@@ -194,7 +204,7 @@ function updateSlug() {
   if (!slugInput.value && titleInput.value.trim()) slugInput.value = `servicio-${Date.now().toString(36)}`;
 }
 
-//esta funcion revisa que los campos del paso esten bien antes de avanzar
+// Valida los campos del paso antes de avanzar.
 function validateStep(index) {
   const fields = [...steps[index].querySelectorAll("input, textarea")];
   fields.forEach((field) => {
@@ -216,7 +226,7 @@ function validateStep(index) {
   return false;
 }
 
-//esta funcion pasa a otro paso solo si los anteriores estan completos
+// Avanza a otro paso solo si los anteriores están completos.
 function goToStep(index) {
   if (uploadingImages || saving || !authorized) return;
   for (let previous = 0; previous < index; previous += 1) {
@@ -226,7 +236,7 @@ function goToStep(index) {
   showStep(index);
 }
 
-//esta funcion llena el editor con un servicio para editarlo o lo deja vacio para uno nuevo
+// Rellena el editor con un servicio para editarlo o lo deja vacío para crear uno nuevo.
 function loadEditor(service = null, index = 0, focus = true) {
   serviceForm.reset();
   serviceForm.querySelectorAll("input, textarea").forEach((field) => field.setCustomValidity(""));
@@ -254,7 +264,7 @@ function loadEditor(service = null, index = 0, focus = true) {
   showStep(index, focus);
 }
 
-//esta funcion cambia de servicio en el editor y pregunta si hay cambios sin guardar
+// Cambia de servicio en el editor y pregunta si hay cambios sin guardar.
 function switchEditor(service) {
   if (uploadingImages || saving || !authorized) return;
   if (dirty && !window.confirm("¿Salir del editor sin guardar los cambios?")) return;
@@ -262,7 +272,7 @@ function switchEditor(service) {
   editorTitle.focus();
 }
 
-//esta funcion pinta la lista de servicios del artista con su boton editar
+// Pinta la lista de servicios del artista con su botón de edición.
 function renderServiceList() {
   serviceList.replaceChildren();
   if (!services.length) {
@@ -295,14 +305,14 @@ function renderServiceList() {
   updateControls();
 }
 
-//esta funcion pide a la api los servicios que puede editar el artista
+// Solicita a la API los servicios que puede editar el artista.
 async function loadServices() {
   const result = await Artfolio.request("/services/manage");
   services = result.services;
   renderServiceList();
 }
 
-//esta funcion revisa que haya sesion de artista, si no lo manda al login o a su panel
+// Comprueba la sesión de artista; si no existe, redirige al login o a su panel.
 async function authorizeArtist() {
   if (!Artfolio.getToken()) {
     Artfolio.goToLogin("manage-services.html");
@@ -445,7 +455,7 @@ previousButton.addEventListener("click", () => goToStep(activeStep - 1));
 newButton.addEventListener("click", () => switchEditor(null));
 cancelButton.addEventListener("click", () => switchEditor(null));
 
-//esta funcion arranca la pagina: revisa permisos, prepara el editor y carga los servicios
+// Inicia la página: verifica permisos, prepara el editor y carga los servicios.
 async function initializeManager() {
   updateControls();
   try {

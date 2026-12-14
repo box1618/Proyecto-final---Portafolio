@@ -1,4 +1,6 @@
+// Perfil público del artista: identidad y catálogo de comisiones.
 const profileParams = new URLSearchParams(window.location.search);
+// Identificador del artista que se muestra en la URL.
 const profileId = profileParams.get("id");
 if (profileId) {
   const artistQuery = `?id=${encodeURIComponent(profileId)}`;
@@ -9,7 +11,7 @@ if (profileId) {
   });
 }
 
-//esta funcion muestra la foto del artista o sus iniciales
+// Muestra la foto del artista o sus iniciales.
 function updateProfileAvatar(name, avatarUrl) {
   const avatar = document.getElementById("profile-avatar");
   if (!avatarUrl) {
@@ -23,7 +25,7 @@ function updateProfileAvatar(name, avatarUrl) {
   avatar.replaceChildren(image);
 }
 
-//esta funcion muestra el banner del artista si tiene
+// Muestra el banner del artista si tiene.
 function updateProfileBanner(bannerUrl) {
   const banner = document.getElementById("profile-banner-image");
   if (!bannerUrl) {
@@ -36,7 +38,7 @@ function updateProfileBanner(bannerUrl) {
   banner.hidden = false;
 }
 
-//esta funcion carga el perfil del artista de la url y muestra sus botones si es su propia pagina
+// Carga el perfil indicado en la URL y valida el acceso según la sesión.
 async function loadProfile() {
   if (!profileId) return;
   let profile;

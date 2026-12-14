@@ -1,9 +1,10 @@
+// Edición del perfil del artista: foto, banner y datos públicos.
 const form = document.getElementById("edit-profile-form");
 const status = document.getElementById("edit-profile-status");
 const avatarFileInput = document.getElementById("edit-avatar-file");
 const bannerFileInput = document.getElementById("edit-banner-file");
 
-//esta funcion muestra la foto de perfil o las iniciales
+// Muestra la foto de perfil o las iniciales.
 function updateAvatar(name, avatarUrl) {
   const avatar = document.getElementById("edit-avatar");
   if (!avatarUrl) {
@@ -17,7 +18,7 @@ function updateAvatar(name, avatarUrl) {
   avatar.replaceChildren(image);
 }
 
-//esta funcion muestra la vista previa del banner
+// Muestra la vista previa del banner.
 function updateBanner(bannerUrl) {
   const preview = document.getElementById("edit-banner-preview");
   if (!bannerUrl) {
@@ -30,7 +31,7 @@ function updateBanner(bannerUrl) {
   preview.hidden = false;
 }
 
-//esta funcion manda al login si la sesion ya no es valida
+// Redirige al login si la sesión dejó de ser válida.
 function handleSessionError(error) {
   if (error && error.status === 401) {
     Artfolio.goToLogin("edit-profile.html");
@@ -39,7 +40,7 @@ function handleSessionError(error) {
   return false;
 }
 
-//esta funcion carga el perfil del artista en el formulario (los clientes se van a su panel)
+// Carga el perfil del artista en el formulario; los clientes se redirigen a su panel.
 async function loadEditableProfile() {
   if (!Artfolio.getToken()) {
     Artfolio.goToLogin("edit-profile.html");
@@ -50,7 +51,7 @@ async function loadEditableProfile() {
     const result = await Artfolio.request("/users/me");
     const profile = result.user;
     if (!Artfolio.isArtist(profile)) {
-      //los clientes editan su perfil desde su propio panel
+      // Los clientes editan su perfil desde su propio panel.
       window.location.replace("client-dashboard.html");
       return;
     }
@@ -109,7 +110,7 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-//esta funcion sube la foto de perfil o el banner y actualiza la vista previa
+// Sube la foto de perfil o el banner y actualiza la vista previa.
 async function uploadProfileImage(input, formField, endpoint, responseField, label, onUploaded) {
   const file = input.files && input.files[0];
   if (!file) return;

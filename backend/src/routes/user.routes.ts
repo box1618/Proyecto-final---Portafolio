@@ -1,4 +1,4 @@
-//archivo de rutas de usuario, define las rutas para el registro y el inicio de sesion de usuario
+// Rutas de usuario: registro, inicio de sesión y gestión del perfil.
 
 import { Router, type RequestHandler } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -10,19 +10,23 @@ import { requestPasswordReset, resetPassword } from '../controllers/passwordRese
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.middleware';
 import { MAX_IMAGE_BYTES } from '../utils/imageUpload';
 
+// Router de cuentas, sesiones y perfiles.
 const router = Router();
+// Límite de intentos de registro e inicio de sesión.
 const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false
 });
+// Límite de solicitudes de recuperación de contraseña.
 const passwordResetRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 8,
   standardHeaders: true,
   legacyHeaders: false
 });
+// Carga en memoria de fotos de perfil, banners y obras.
 const profileImageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
@@ -35,7 +39,7 @@ const profileImageUpload = multer({
   }
 });
 
-//esta funcion recibe la imagen del formulario con multer y responde un mensaje claro si no es valida
+// Recibe la imagen del formulario con Multer y responde con un mensaje claro si no es válida.
 function handleProfileImageUpload(fieldName: 'avatar' | 'banner' | 'image'): RequestHandler {
   return (req, res, next) => {
     profileImageUpload.single(fieldName)(req, res, (error: unknown) => {
@@ -51,18 +55,31 @@ function handleProfileImageUpload(fieldName: 'avatar' | 'banner' | 'image'): Req
   };
 }
 
+// Registra una cuenta de cliente o artista.
 router.post('/register', authRateLimit, registerUser);
+// Inicia sesión y devuelve el token.
 router.post('/login', authRateLimit, loginUser);
+// Envía el enlace de recuperación por correo.
 router.post('/password-reset/request', passwordResetRateLimit, requestPasswordReset);
+// Cambia la contraseña usando el enlace del correo.
 router.post('/password-reset', passwordResetRateLimit, resetPassword);
+// Devuelve el perfil de la cuenta autenticada.
 router.get('/me', requireAuth, getMyProfile);
+// Guarda los cambios del perfil propio.
 router.patch('/me', requireAuth, updateMyProfile);
+// Actualiza la foto de perfil.
 router.post('/me/avatar', requireAuth, requireRole('client', 'artist', 'admin'), handleProfileImageUpload('avatar'), updateMyAvatar);
+// Actualiza el banner del artista.
 router.post('/me/banner', requireAuth, requireRole('artist', 'admin'), handleProfileImageUpload('banner'), updateMyBanner);
+// Agrega una obra al portafolio.
 router.post('/me/portfolio', requireAuth, requireRole('artist', 'admin'), handleProfileImageUpload('image'), addPortfolioWork);
+// Elimina una obra del portafolio.
 router.delete('/me/portfolio/:workId', requireAuth, requireRole('artist', 'admin'), deletePortfolioWork);
+// Lista artistas y administradores para la página de inicio.
 router.get('/artists', optionalAuth, listArtists);
+// Devuelve el perfil del artista principal del estudio.
 router.get('/artist', optionalAuth, getStudioArtistProfile);
+// Devuelve el perfil público de cualquier usuario.
 router.get('/:id', optionalAuth, getPublicProfile);
 
 export default router;

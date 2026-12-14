@@ -7,7 +7,7 @@ import { mongoPrivateUrl, saveMongoImage } from './mongoMedia';
 
 type Collection = 'references' | 'deliveries';
 
-//esta funcion configura cloudinary para las imagenes privadas de las comisiones
+// Configura Cloudinary para las imágenes privadas de las comisiones.
 export function configureCommissionMedia() {
   const config = getCloudinaryConfig();
   if (!config) throw new HttpError(503, 'Las imágenes de comisiones requieren configurar Cloudinary.');
@@ -19,7 +19,7 @@ export function configureCommissionMedia() {
   return config;
 }
 
-//esta funcion guarda una imagen privada (referencia o entrega) en mongodb o en cloudinary
+// Guarda una imagen privada (referencia o entrega) en MongoDB o en Cloudinary.
 export async function uploadPrivateImage(buffer: Buffer, collection: Collection, owner: string): Promise<string> {
   if (getMediaStorage() === 'mongo') {
     const { id, format } = await saveMongoImage(buffer, 'private');
@@ -47,13 +47,13 @@ export async function uploadPrivateImage(buffer: Buffer, collection: Collection,
   });
 }
 
-//esta funcion separa el identificador de la imagen y su formato
+// Separa el identificador de la imagen y su formato.
 function splitAsset(asset: string) {
   const separator = asset.lastIndexOf('.');
   return { publicId: asset.slice(0, separator), format: asset.slice(separator + 1) };
 }
 
-//esta funcion arma el enlace temporal para ver o descargar una imagen privada
+// Genera el enlace temporal para ver o descargar una imagen privada.
 export function privateImageUrl(asset: string, attachment = false): string {
   if (asset.startsWith('mongo/')) return mongoPrivateUrl(mongoAssetId(asset), attachment);
   configureCommissionMedia();
@@ -65,17 +65,17 @@ export function privateImageUrl(asset: string, attachment = false): string {
   });
 }
 
-//esta funcion revisa si se puede generar el enlace de una imagen privada
+// Comprueba si es posible generar el enlace de una imagen privada.
 export function canResolvePrivateImage(asset: string): boolean {
   return asset.startsWith('mongo/') || Boolean(getCloudinaryConfig());
 }
 
-//esta funcion saca el id de mongodb de una imagen privada
+// Extrae el id de MongoDB de una imagen privada.
 function mongoAssetId(asset: string): string {
   return splitAsset(asset).publicId.split('/').at(-1) ?? '';
 }
 
-//esta funcion borra una imagen privada que ya no se usa
+// Elimina una imagen privada que ya no se utiliza.
 export async function discardPrivateImage(asset: string): Promise<void> {
   try {
     if (asset.startsWith('mongo/')) {

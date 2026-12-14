@@ -1,3 +1,4 @@
+// Servidor aislado que prepara datos y arranca API y frontend para Playwright.
 const apiPort = Number(process.env.E2E_API_PORT || 3000);
 const frontendPort = Number(process.env.E2E_FRONTEND_PORT || 5500);
 
@@ -19,6 +20,7 @@ const { ServiceListingModel } = require("../dist/models/ServiceListing");
 const { CommissionModel } = require("../dist/models/Commission");
 const serverClosers = [];
 
+// Espera a que un servidor escuche y registra cómo cerrarlo.
 async function listen(server, name) {
   await new Promise((resolve, reject) => {
     server.once("listening", resolve);
@@ -30,6 +32,7 @@ async function listen(server, name) {
   console.log(`${name} listo.`);
 }
 
+// Prepara la base de datos aislada y arranca API y frontend para Playwright.
 async function start() {
   const mongoUri = process.env.E2E_MONGO_URI || "mongodb://127.0.0.1:27017/artfolio_e2e";
   const database = new URL(mongoUri).pathname.slice(1);
@@ -135,6 +138,7 @@ async function start() {
   await listen(frontendServer, "Frontend E2E");
 }
 
+// Cierra los servidores y la conexión a MongoDB en orden inverso.
 async function shutdown() {
   for (const close of serverClosers.reverse()) {
     await close();

@@ -22,12 +22,12 @@ export type ServiceListingValidation =
   | { value: ServiceListingInput }
   | { error: string };
 
-//esta funcion revisa que el valor sea un objeto normal y no un arreglo
+// Comprueba que el valor sea un objeto normal y no un arreglo.
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
-//esta funcion revisa que la direccion de una imagen del servicio sea valida
+// Comprueba que la dirección de una imagen del servicio sea válida.
 function validImageUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   if (/^\/api\/media\/public\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)) return true;
@@ -39,7 +39,7 @@ function validImageUrl(value: unknown): value is string {
   }
 }
 
-//esta funcion valida todo el formulario de un servicio: textos, reglas, imagenes y paquetes
+// Valida todo el formulario de un servicio: textos, reglas, imágenes y paquetes.
 export function validateServiceListingInput(
   body: unknown,
   requireSlug: boolean

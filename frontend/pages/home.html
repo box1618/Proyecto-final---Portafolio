@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Página de inicio: artistas disponibles y comisiones abiertas. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -10,6 +11,7 @@
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
+  <!-- Cabecera con navegación principal y sesión. -->
   <header class="navbar">
     <a class="logo" href="home.html">Artfolio <span>Studio</span></a>
     <nav class="nav-links" aria-label="Navegación principal">
@@ -19,7 +21,9 @@
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
+  <!-- Exploración de artistas y comisiones. -->
   <main class="home">
+    <!-- Presentación con buscador de artistas y servicios. -->
     <section class="home-hero">
       <div>
         <p class="eyebrow">EXPLORAR</p>
@@ -33,6 +37,7 @@
       </label>
     </section>
 
+    <!-- Listado de artistas disponibles. -->
     <section class="home-section" id="artists" aria-labelledby="artists-title">
       <div class="home-section-heading">
         <div>
@@ -44,6 +49,7 @@
       <div class="artist-grid" id="artist-grid" aria-live="polite"></div>
     </section>
 
+    <!-- Comisiones abiertas con filtros por categoría. -->
     <section class="home-section" id="works" aria-labelledby="works-title">
       <div class="home-section-heading">
         <div>
@@ -59,6 +65,7 @@
     <p class="home-status" id="home-status" role="status">Cargando artistas…</p>
   </main>
 
+  <!-- Pie de página con enlace legal. -->
   <footer class="footer">
     <a class="logo" href="home.html">Artfolio <span>Studio</span></a>
     <a href="legal.html">Términos y privacidad</a>

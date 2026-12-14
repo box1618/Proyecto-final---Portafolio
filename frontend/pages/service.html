@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Página de detalle de un servicio con sus paquetes. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -10,6 +11,7 @@
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
+  <!-- Cabecera con regreso al catálogo y sesión. -->
   <header class="service-header">
     <a class="brand" href="../index.html" data-session-home>Artfolio <span>Studio</span></a>
     <nav class="service-header-nav" aria-label="Navegación de la comisión">
@@ -18,12 +20,15 @@
     </nav>
   </header>
 
+  <!-- Información del servicio y formulario de solicitud. -->
   <main class="service-page">
+    <!-- Ruta de regreso al listado de comisiones. -->
     <nav class="breadcrumbs" aria-label="Ruta de navegación">
       <a href="home.html#works" data-service-back>Comisiones</a><span aria-hidden="true">/</span><span id="breadcrumb-title">Detalles</span>
     </nav>
     <p id="service-status" class="service-status" role="status">Cargando servicio...</p>
     <div id="service-content" class="service-layout" hidden>
+      <!-- Galería, descripción y reglas del servicio. -->
       <section class="service-information">
         <div class="gallery">
           <img id="main-image" class="main-image" alt="" hidden>
@@ -38,6 +43,7 @@
         </section>
       </section>
 
+      <!-- Selección de paquete y formulario de comisión. -->
       <aside class="order-card">
         <p class="eyebrow">PAQUETES</p>
         <h2>Elige el alcance</h2>
@@ -45,6 +51,7 @@
         <section id="selected-package" class="selected-package" aria-live="polite"></section>
         <p id="request-session-note" class="request-session-note" hidden></p>
         <a id="manage-service-link" class="back-link" href="manage-services.html" hidden>Gestionar servicios</a>
+        <!-- Mensaje, referencias y envío de la solicitud. -->
         <form id="commission-form" hidden>
           <label for="commission-message">Cuéntale al artista sobre tu idea</label>
           <textarea id="commission-message" maxlength="1800" rows="5" placeholder="Describe tu proyecto, referencias y cualquier detalle importante." required></textarea>

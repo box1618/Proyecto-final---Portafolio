@@ -1,13 +1,20 @@
+# Dependencias instaladas.
 /node_modules
+
+# Configuración local y código compilado del backend.
 /backend/src/.env
 /backend/dist
+
+# Resultados de pruebas y reportes.
 /playwright-report
 /test-results
 
+# Archivos de entorno: se permite solo la plantilla de ejemplo.
 .env
 .env.*
 !.env.example
 
+# Artefactos de compilación y registros.
 /coverage
 /dist
 /build

@@ -1,16 +1,19 @@
 name: CI
 
+# Se ejecuta en cada envío a las ramas principales y en cada pull request.
 on:
   push:
     branches: [main, develop]
   pull_request:
 
+# El flujo solo necesita leer el repositorio.
 permissions:
   contents: read
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    # MongoDB real para las pruebas de integración.
     services:
       mongodb:
         image: mongo:7
@@ -21,12 +24,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+    # Bases de datos aisladas y modo CI para los reportes.
     env:
       TEST_MONGO_URI: mongodb://127.0.0.1:27017/artfolio_test
       E2E_MONGO_URI: mongodb://127.0.0.1:27017/artfolio_e2e
       CI: true
     steps:
+      # Descarga el código de la rama o del pull request.
       - uses: actions/checkout@v6
+
+      # Evita que se suban credenciales o archivos .env reales.
       - name: Rechazar archivos de entorno versionados
         shell: bash
         run: |
@@ -35,13 +42,27 @@ jobs:
             printf 'Archivos de entorno no permitidos:\n%s\n' "$tracked"
             exit 1
           fi
+
+      # Prepara Node.js y la caché de dependencias.
       - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
+
+      # Instala exactamente las versiones del lockfile.
       - run: npm ci
+
+      # Compila el backend a JavaScript.
       - run: npm run build
+
+      # Falla si aparece una vulnerabilidad de severidad alta o crítica.
       - run: npm audit --audit-level=high
+
+      # Ejecuta las pruebas del backend y exige la cobertura mínima.
       - run: npm run test:coverage
+
+      # Instala el navegador que usan las pruebas de extremo a extremo.
       - run: npx playwright install --with-deps chromium
+
+      # Ejecuta los flujos completos de la aplicación.
       - run: npm run test:e2e

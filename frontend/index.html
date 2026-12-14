@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Página del perfil público de un artista. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -9,12 +10,14 @@
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/theme.js"></script>
   <script>
+    // Sin un artista en la URL, la página redirige al inicio o al listado de comisiones.
     if (!new URLSearchParams(location.search).get("id")) {
       location.replace(location.hash === "#commission-list" ? "pages/home.html#works" : "pages/home.html");
     }
   </script>
 </head>
 <body data-base="">
+  <!-- Barra superior con navegación pública y sesión. -->
   <header class="navbar">
     <a class="logo" href="index.html" data-session-home>Artfolio <span>Studio</span></a>
     <nav class="nav-links" aria-label="Navegación principal" data-public-nav>
@@ -24,11 +27,14 @@
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
+  <!-- Contenido del perfil: portada, ficha y catálogo. -->
   <main>
+    <!-- Portada con el banner del artista. -->
     <section class="profile-cover" aria-label="Portada del artista">
       <img class="profile-banner-image" id="profile-banner-image" alt="" hidden>
     </section>
 
+    <!-- Ficha del artista y secciones de comisiones y portafolio. -->
     <section class="profile-shell" aria-label="Perfil de artista">
       <aside class="profile-card">
         <div class="profile-avatar" id="profile-avatar" aria-hidden="true">AR</div>
@@ -55,6 +61,7 @@
 
   </main>
 
+  <!-- Pie de página con identidad del estudio. -->
   <footer class="footer">
     <a class="logo" href="index.html">Artfolio <span>Studio</span></a>
     <p>Arte digital, mundos e historias.</p>

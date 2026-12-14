@@ -3,7 +3,7 @@ import { UserModel } from '../models/User';
 import { HttpError } from '../utils/httpError';
 import { uploadPublicImage } from '../utils/publicMedia';
 
-//esta funcion sube una imagen de perfil (foto o banner) y guarda su direccion en el usuario
+// Sube una imagen de perfil (foto o banner) y guarda su URL en el usuario.
 async function updateProfileImage(
   req: Request,
   res: Response,
@@ -31,10 +31,10 @@ async function updateProfileImage(
   }
 }
 
-//esta funcion actualiza la foto de perfil del usuario
+// Actualiza la foto de perfil del usuario.
 export const updateMyAvatar = (req: Request, res: Response) =>
   updateProfileImage(req, res, 'avatarUrl', 'artfolio/avatars', 'la foto de perfil');
 
-//esta funcion actualiza el banner del perfil del artista
+// Actualiza el banner del perfil del artista.
 export const updateMyBanner = (req: Request, res: Response) =>
   updateProfileImage(req, res, 'bannerUrl', 'artfolio/banners', 'el banner');

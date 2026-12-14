@@ -1,8 +1,10 @@
-//esta funcion arma el modulo del modo claro y oscuro
-//se carga en el head para poner el tema antes de pintar la pagina y que no parpadee
-//guarda lo que elige el usuario y si nunca eligio usa el del sistema
+// Módulo de tema claro y oscuro.
+// Se carga en el head para aplicar el tema antes de pintar y evitar parpadeos.
+// Guarda la preferencia del usuario y usa el tema del sistema si nunca eligió.
 window.ArtfolioTheme = (() => {
+  // Clave donde se guarda la preferencia de tema.
   const storageKey = "artfolioTheme";
+  // Trazos SVG de los iconos del botón de tema y del menú de cuenta.
   const ICON_PATHS = {
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -19,17 +21,19 @@ window.ArtfolioTheme = (() => {
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'
   };
 
-  //esta funcion regresa el codigo svg del icono indicado
+  // Devuelve el código SVG del icono indicado.
   function icon(name) {
     return '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" ' +
       'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       (ICON_PATHS[name] || "") + "</svg>";
   }
 
+  // Elemento raíz al que se aplica el tema.
   const root = document.documentElement;
+  // Consulta el tema oscuro configurado en el sistema operativo.
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
-  //esta funcion lee el tema que eligio el usuario o null si nunca eligio
+  // Lee el tema elegido por el usuario o null si nunca eligió.
   function savedTheme() {
     try {
       const value = localStorage.getItem(storageKey);
@@ -39,12 +43,12 @@ window.ArtfolioTheme = (() => {
     }
   }
 
-  //esta funcion dice si el tema actual es claro u oscuro
+  // Indica si el tema actual es claro u oscuro.
   function current() {
     return root.dataset.theme === "dark" ? "dark" : "light";
   }
 
-  //esta funcion cambia el icono y el texto del boton del tema
+  // Actualiza el icono y el texto del botón de tema.
   function updateToggle(button) {
     const dark = current() === "dark";
     const label = dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
@@ -54,25 +58,25 @@ window.ArtfolioTheme = (() => {
     button.setAttribute("aria-pressed", String(dark));
   }
 
-  //esta funcion aplica el tema a la pagina y avisa que cambio
+  // Aplica el tema a la página y notifica el cambio.
   function apply(theme) {
     root.dataset.theme = theme;
     document.querySelectorAll("[data-theme-toggle]").forEach(updateToggle);
     window.dispatchEvent(new CustomEvent("artfolio:theme", { detail: theme }));
   }
 
-  //esta funcion cambia entre claro y oscuro y guarda la eleccion
+  // Alterna entre claro y oscuro y guarda la elección.
   function toggle() {
     const next = current() === "dark" ? "light" : "dark";
     try {
       localStorage.setItem(storageKey, next);
     } catch {
-      //sin almacenamiento (modo privado) el cambio dura solo esta página
+      // Sin almacenamiento (modo privado), el cambio dura solo esta página.
     }
     apply(next);
   }
 
-  //esta funcion crea el boton de luna o sol para cambiar el tema
+  // Crea el botón de luna o sol para cambiar el tema.
   function createToggle() {
     const button = document.createElement("button");
     button.type = "button";
@@ -89,12 +93,12 @@ window.ArtfolioTheme = (() => {
     if (!savedTheme()) apply(event.matches ? "dark" : "light");
   });
 
-  //sincroniza otras pestañas abiertas
+  // Sincroniza otras pestañas abiertas.
   window.addEventListener("storage", (event) => {
     if (event.key === storageKey) apply(savedTheme() || (systemDark.matches ? "dark" : "light"));
   });
 
-  //páginas sin barra de sesión (login, registro): botón flotante
+  // Páginas sin barra de sesión (login, registro): botón flotante.
   document.addEventListener("DOMContentLoaded", () => {
     if (document.querySelector("[data-session-nav]")) return;
     const button = createToggle();

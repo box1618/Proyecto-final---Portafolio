@@ -1,3 +1,4 @@
+// Pruebas de integración de la API contra una MongoDB real de prueba.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -14,11 +15,13 @@ const { v2: cloudinary } = require("cloudinary");
 
 const testJwtSecret = "integration-test-secret-with-at-least-32-characters";
 let server;
+// Estado compartido por las pruebas de integración.
 let baseUrl;
 let artist;
 let clientToken;
 let serviceListing;
 
+// Envía un cuerpo JSON y devuelve la respuesta sin interpretarla.
 async function postJson(path, body, token) {
   return fetch(`${baseUrl}${path}`, {
     method: "POST",
@@ -30,7 +33,7 @@ async function postJson(path, body, token) {
   });
 }
 
-/** Temporarily turns every artist/admin account into a client to test the "no artist" case. */
+/** Convierte temporalmente todas las cuentas de artista y administrador en clientes para probar el caso sin artista. */
 async function withoutStudioAccounts(callback) {
   const staff = await UserModel.find({ role: { $in: ["artist", "admin"] } }).select("_id role").lean();
   await UserModel.updateMany({ _id: { $in: staff.map((user) => user._id) } }, { $set: { role: "client" } });
@@ -88,6 +91,7 @@ after(async () => {
   await mongoose.disconnect();
 });
 
+// Salud de la API, rutas desconocidas y errores de entrada.
 test("health endpoint reports the API as available", async () => {
   const response = await fetch(`${baseUrl}/api/health`);
   assert.equal(response.status, 200);
@@ -132,6 +136,7 @@ test("service management endpoints reject requests without a token", async () =>
   assert.equal(uploadResponse.status, 401);
 });
 
+// Límites de peticiones y permisos de las rutas.
 test("profile reads are not counted against the login rate limit", async () => {
   for (let attempt = 0; attempt < 12; attempt += 1) {
     const response = await fetch(`${baseUrl}/api/users/me`);
@@ -144,6 +149,7 @@ test("avatar upload requires an authenticated account", async () => {
   assert.equal(response.status, 401);
 });
 
+// Perfiles públicos y datos privados.
 test("configured artist profile is shown without exposing private fields", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const response = await fetch(`${baseUrl}/api/users/artist`);
   assert.equal(response.status, 200);
@@ -205,6 +211,7 @@ test("artist public profile includes its saved banner URL", { skip: !process.env
   assert.equal((await response.json()).user.bannerUrl, bannerUrl);
 });
 
+// Registro de cuentas y asignación de roles.
 test("registration validates age and never accepts a requested role", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const weakPassword = await postJson("/api/users/register", {
     name: "Weak Password",
@@ -342,6 +349,7 @@ test("people can register as artists but never as admins", { skip: !process.env.
   await UserModel.deleteOne({ _id: stored._id });
 });
 
+// Recuperación de contraseña por correo.
 test("a password reset is single-use and signs out previous sessions", { skip: !process.env.TEST_MONGO_URI }, async (t) => {
   const email = "recovery-test@example.test";
   const account = await UserModel.create({
@@ -448,6 +456,7 @@ test("password recovery delivers a usable link over SMTP", { skip: !process.env.
   assert.equal(reset.status, 200);
 });
 
+// Catálogo de servicios del artista.
 test("artists can create and edit service listings while clients cannot", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const listing = {
     slug: "integration-portrait",
@@ -522,6 +531,7 @@ test("artist username updates are persisted in MongoDB", { skip: !process.env.TE
   assert.equal(persistedArtist.handle, "cc");
 });
 
+// Solicitudes de comisión, permisos y precios.
 test("commission routes enforce roles and scope records to their owners", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const listing = await ServiceListingModel.create({
     artistId: artist.id,
@@ -606,7 +616,7 @@ test("catalog commission uses the stored package price instead of a client price
   const commission = (await response.json()).commission;
   assert.equal(commission.budget, 95);
   assert.equal(commission.title, "Updated portrait");
-  // Datos del ticket que muestra el frontend al solicitar.
+  // Datos del ticket que muestra el frontend al solicitar una comisión.
   assert.equal(commission.serviceName, "Updated portrait");
   assert.equal(commission.packageName, serviceListing.packages[0].name);
   assert.equal(commission.packageDeliveryDays, serviceListing.packages[0].deliveryDays);
@@ -620,10 +630,12 @@ test("catalog commission uses the stored package price instead of a client price
 
 const originalUploadStream = cloudinary.uploader.upload_stream;
 
+// Construye la cabecera Authorization con el token indicado.
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` };
 }
 
+// Envía una actualización parcial en formato JSON.
 function patchJson(path, body, token) {
   return fetch(`${baseUrl}${path}`, {
     method: "PATCH",
@@ -632,6 +644,7 @@ function patchJson(path, body, token) {
   });
 }
 
+// Envía una actualización completa en formato JSON.
 function putJson(path, body, token) {
   return fetch(`${baseUrl}${path}`, {
     method: "PUT",
@@ -640,22 +653,26 @@ function putJson(path, body, token) {
   });
 }
 
+// Sustituye temporalmente la subida de Cloudinary por un doble de prueba.
 function stubCloudinary(handler) {
   cloudinary.uploader.upload_stream = (options, callback) => ({
     end: () => handler(callback, options)
   });
 }
 
+// Restaura la implementación real de Cloudinary.
 function restoreCloudinary() {
   cloudinary.uploader.upload_stream = originalUploadStream;
 }
 
+// Crea un formulario multipart con una imagen simulada.
 function imageForm(field, filename, type = "image/png", content = "image-bytes") {
   const form = new FormData();
   form.append(field, new Blob([content], { type }), filename);
   return form;
 }
 
+// Devuelve un servicio válido para las pruebas de catálogo.
 function validListingBody(slug) {
   return {
     slug,
@@ -676,6 +693,7 @@ function validListingBody(slug) {
   };
 }
 
+// Perfil propio, artistas y portafolio.
 test("authenticated users can read their own profile", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const response = await fetch(`${baseUrl}/api/users/me`, { headers: authHeaders(clientToken) });
   assert.equal(response.status, 200);
@@ -904,6 +922,7 @@ test("reference images are attached by the client and unlocked for the artist on
   assert.equal(commission.referenceImageCount, 1);
 
   const artistToken = createAuthToken(artist.id);
+  // Busca la comisión creada dentro de la lista del artista.
   const findMine = async () => {
     const response = await fetch(`${baseUrl}/api/commissions`, { headers: authHeaders(artistToken) });
     return (await response.json()).commissions.find((item) => item.id === commission.id);
@@ -1018,6 +1037,7 @@ test("oversized JSON bodies return a JSON 413", async () => {
   assert.deepEqual(await response.json(), { error: "La solicitud es demasiado grande." });
 });
 
+// Imágenes de perfil y de servicios.
 test("profile image uploads require a file", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const response = await fetch(`${baseUrl}/api/users/me/avatar`, {
     method: "POST",
@@ -1225,6 +1245,7 @@ test("service images validate files and return secure URLs", { skip: !process.en
   }
 });
 
+// Entrega de la obra y acceso a medios privados.
 test("artists send the finished artwork to the client", { skip: !process.env.TEST_MONGO_URI }, async () => {
   const artistToken = createAuthToken(artist.id);
   const listing = await ServiceListingModel.create({
@@ -1343,10 +1364,12 @@ test("MongoDB serves real public uploads and denies unsigned access to private i
   }
   const image = fs.readFileSync(path.resolve(__dirname, "../../images/portfolio/ola-kanagawa.jpg"));
   const artistToken = createAuthToken(artist.id);
+  // Prepara una imagen real para las pruebas de subida.
   const realImage = (field) => imageForm(field, "photo.jpg", "image/jpeg", image);
   const upload = (route, field, token, form = realImage(field)) => fetch(`${baseUrl}${route}`, {
     method: "POST", headers: authHeaders(token), body: form
   });
+  // Comprueba que una imagen pública se sirve con las cabeceras correctas.
   async function assertPublicImage(url) {
     assert.match(url, /^\/api\/media\/public\/[0-9a-f-]+$/);
     const response = await fetch(`${baseUrl}${url}`);

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Panel para administrar las obras del portafolio público. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -11,12 +12,14 @@
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
+  <!-- Cabecera del panel de artista. -->
   <header class="manager-header">
     <a class="brand" href="manage-commissions.html" data-session-home>Artfolio <span>Studio</span></a>
     <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="portfolio" hidden></nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
+  <!-- Editor de obras y lista de trabajos publicados. -->
   <main class="manager">
     <header class="manager-intro">
       <p class="eyebrow">PANEL DE ARTISTA</p>
@@ -25,6 +28,7 @@
     </header>
 
     <div class="manager-layout">
+      <!-- Formulario para colgar una obra nueva. -->
       <section class="editor-card" aria-labelledby="editor-title">
         <div class="card-heading">
           <div>
@@ -33,6 +37,7 @@
           </div>
         </div>
 
+        <!-- Datos, imagen y vista previa de la obra. -->
         <form id="work-form">
           <div class="field-grid">
             <label>
@@ -81,6 +86,7 @@
         </form>
       </section>
 
+      <!-- Obras actuales con opción de quitarlas. -->
       <aside class="list-card" aria-labelledby="list-title">
         <p class="eyebrow">GALERÍA</p>
         <h2 id="list-title">Tus obras</h2>

@@ -1,5 +1,6 @@
 @import url("./theme.css");
 
+/* Paneles de cliente y artista: cabecera, resumen y listas de solicitudes. */
 body {
   min-height: 100vh;
   background:
@@ -7,6 +8,7 @@ body {
     var(--paper);
 }
 
+/* Cabecera común de los paneles. */
 .dashboard-header {
   display: flex;
   min-height: 78px;
@@ -31,6 +33,7 @@ body {
 .dashboard-nav a:hover,
 .dashboard-nav a.active { color: var(--accent); }
 
+/* Contenedor principal de los paneles. */
 .dashboard {
   width: min(1120px, calc(100% - 40px));
   margin: 0 auto;
@@ -63,6 +66,7 @@ body {
   font-size: 12px;
 }
 
+/* Formulario de edición del perfil del cliente. */
 .client-profile {
   margin-top: 28px;
   padding: 28px;
@@ -293,6 +297,7 @@ body {
 
 .orders-list { display: grid; }
 
+/* Tarjeta desplegable de una solicitud. */
 .order-card {
   border-bottom: 1px solid var(--line);
 }
@@ -436,6 +441,7 @@ body {
   white-space: pre-line;
 }
 
+/* Adaptación a pantallas pequeñas. */
 @media (max-width: 760px) {
   .dashboard-header {
     flex-wrap: wrap;

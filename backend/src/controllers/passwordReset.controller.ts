@@ -7,10 +7,10 @@ import { isValidEmail, isValidNewPassword, PASSWORD_REQUIREMENTS } from '../util
 import { sendPasswordResetMail } from '../utils/passwordResetMail';
 
 const resetLifetime = 30 * 60 * 1000;
-//esta funcion saca el hash sha256 del token para no guardarlo en texto plano
+// Calcula el hash SHA-256 del token para no almacenarlo en texto plano.
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
-//esta funcion genera el enlace para recuperar la contraseña y lo manda por correo
+// Genera el enlace de recuperación y lo envía por correo.
 export const requestPasswordReset = async (req: Request, res: Response) => {
   const config = getPasswordResetConfig();
   if (!config) return res.status(503).json({ error: 'La recuperación por correo no está configurada.' });
@@ -32,7 +32,7 @@ export const requestPasswordReset = async (req: Request, res: Response) => {
   try {
     await sendPasswordResetMail(config, email, link);
   } catch {
-    //si el reenvío falla, el usuario aún puede usar un enlace anterior vigente
+    // Si el reenvío falla, el usuario aún puede utilizar un enlace anterior vigente.
     const previous = user.passwordResetHash && user.passwordResetExpiresAt && user.passwordResetExpiresAt > new Date()
       ? { $set: { passwordResetHash: user.passwordResetHash, passwordResetExpiresAt: user.passwordResetExpiresAt } }
       : { $unset: { passwordResetHash: 1, passwordResetExpiresAt: 1 } };
@@ -43,7 +43,7 @@ export const requestPasswordReset = async (req: Request, res: Response) => {
   }
 };
 
-//esta funcion cambia la contraseña con el enlace del correo y cierra las sesiones viejas
+// Cambia la contraseña con el enlace del correo e invalida las sesiones anteriores.
 export const resetPassword = async (req: Request, res: Response) => {
   const { token, password } = req.body ?? {};
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {

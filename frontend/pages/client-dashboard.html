@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Panel del cliente con sus solicitudes y datos de perfil. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -9,6 +10,7 @@
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
+  <!-- Cabecera del panel con acceso a explorar artistas. -->
   <header class="dashboard-header">
     <a class="brand" href="../index.html">Artfolio <span>Studio</span></a>
     <nav class="dashboard-nav" aria-label="Navegación de cliente">
@@ -18,6 +20,7 @@
   </header>
 
   <main class="dashboard">
+    <!-- Resumen de identidad y edición del perfil del cliente. -->
     <section class="welcome" id="perfil" aria-label="Mi perfil">
       <div class="client-identity">
         <div class="client-avatar" aria-hidden="true">
@@ -36,6 +39,7 @@
       </div>
     </section>
 
+    <!-- Formulario para cambiar nombre, biografía y foto. -->
     <section class="client-profile" id="client-profile" aria-labelledby="client-profile-title" hidden>
       <div class="profile-heading">
         <div>
@@ -58,6 +62,7 @@
       </form>
     </section>
 
+    <!-- Contadores de solicitudes totales, activas y entregadas. -->
     <section class="summary" aria-label="Resumen de tus comisiones">
       <article class="summary-card">
         <span class="summary-icon" aria-hidden="true">▤</span>
@@ -73,6 +78,7 @@
       </article>
     </section>
 
+    <!-- Listado filtrable de solicitudes del cliente. -->
     <section class="orders-section" aria-labelledby="orders-title">
       <div class="section-heading">
         <div>

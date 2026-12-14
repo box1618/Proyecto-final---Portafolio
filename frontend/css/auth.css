@@ -1,5 +1,6 @@
 @import url("./theme.css");
 
+/* Página de acceso y registro: estructura común, formularios y medidor de contraseña. */
 body.auth-page {
   display: flex;
   min-height: 100vh;
@@ -9,6 +10,7 @@ body.auth-page {
     var(--paper);
 }
 
+/* Cabecera mínima de las páginas de autenticación. */
 .auth-top {
   display: flex;
   min-height: 78px;
@@ -19,6 +21,7 @@ body.auth-page {
   border-bottom: 1px solid var(--line);
 }
 
+/* Composición de dos columnas: presentación lateral y tarjeta. */
 .auth-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(380px, 470px);
@@ -91,6 +94,7 @@ body.auth-page {
   font-size: 13px;
 }
 
+/* Tarjeta que contiene el formulario. */
 .auth-card {
   width: 100%;
   padding: 36px;
@@ -144,6 +148,7 @@ body.auth-page {
   line-height: 1.65;
 }
 
+/* Campos del registro y sus ayudas visuales. */
 .login-form,
 .register-form {
   display: flex;
@@ -244,6 +249,7 @@ body.auth-page {
   background: var(--paper-soft);
 }
 
+/* Botón para mostrar u ocultar la contraseña. */
 .password-toggle {
   position: absolute;
   right: 6px;
@@ -360,6 +366,7 @@ body.auth-page {
 
 .birth-date-grid select { color: var(--ink-soft); }
 
+/* Contraseña y confirmación en paralelo. */
 .passwords-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -371,6 +378,7 @@ body.auth-page {
   margin-bottom: 16px;
 }
 
+/* Medidor de seguridad de la contraseña. */
 .strength-bars {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -404,6 +412,7 @@ body.auth-page {
   text-transform: uppercase;
 }
 
+/* Enlaces al pie de la tarjeta. */
 .footer-links {
   margin-top: 22px;
   padding-top: 18px;
@@ -413,6 +422,7 @@ body.auth-page {
   text-align: center;
 }
 
+/* Adaptación a pantallas medianas. */
 @media (max-width: 900px) {
   .auth-main {
     grid-template-columns: 1fr;
@@ -423,6 +433,7 @@ body.auth-page {
   .auth-aside { display: none; }
 }
 
+/* Adaptación a móviles. */
 @media (max-width: 600px) {
   .auth-top {
     min-height: 64px;

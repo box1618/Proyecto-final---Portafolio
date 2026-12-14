@@ -1,3 +1,4 @@
+// Pruebas unitarias de validaciones, tokens y configuración.
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { PASSWORD_PATTERN, parseAdultBirthDate } = require("../dist/utils/authValidation");
@@ -6,6 +7,7 @@ const { getAllowOrigin, getBcryptSaltRounds, getPort } = require("../dist/conf/e
 const { validateServiceListingInput } = require("../dist/utils/serviceListingValidation");
 const { UserModel } = require("../dist/models/User");
 
+// Validaciones de edad, contraseña y fechas.
 test("accepts a valid birth date when the user is at least 18", () => {
   const birthDate = parseAdultBirthDate("2008-11-22", new Date("2026-11-22T12:00:00.000Z"));
   assert.equal(birthDate.toISOString(), "2008-11-22T00:00:00.000Z");
@@ -25,6 +27,7 @@ test("requires strong passwords with upper, lower and number", () => {
   assert.equal(PASSWORD_PATTERN.test("Short1"), false);
 });
 
+// Validación del formulario de servicios y sus paquetes.
 test("validates editable service listings and their package prices", () => {
   const listing = {
     slug: "portrait-commission",
@@ -61,6 +64,7 @@ test("validates editable service listings and their package prices", () => {
   assert.equal("error" in invalidSlug, true);
 });
 
+// Esquema de usuario y emisión de tokens.
 test("artist profile fields have no database defaults on new users", () => {
   for (const field of ["handle", "avatarUrl", "bannerUrl", "artistTitle", "bio", "responseTime"]) {
     assert.equal(UserModel.schema.path(field).options.default, undefined);
@@ -81,6 +85,7 @@ test("issues valid JWTs and rejects invalid tokens", () => {
   }
 });
 
+// Configuración del entorno del servidor.
 test("environment helpers validate the port and clamp bcrypt rounds", () => {
   const previousPort = process.env.PORT;
   const previousRounds = process.env.BCRYPT_SALT_ROUNDS;

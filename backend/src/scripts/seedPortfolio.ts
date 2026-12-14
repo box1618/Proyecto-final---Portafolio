@@ -4,7 +4,7 @@ import { UserModel } from '../models/User';
 
 loadEnv();
 
-//obras de dominio público (The Met Open Access), enmarcadas en la galería
+// Obras de dominio público (The Met Open Access), enmarcadas para la galería.
 const initialWorks = [
   {
     title: 'La gran ola de Kanagawa',
@@ -40,7 +40,7 @@ const initialWorks = [
   }
 ];
 
-//esta funcion carga obras de ejemplo en el portafolio de un artista
+// Carga obras de ejemplo en el portafolio de un artista.
 async function seedPortfolio(): Promise<void> {
   const email = process.argv[2]?.trim().toLowerCase();
   if (!email) throw new Error('Indica la cuenta que recibirá las muestras: npm run seed:portfolio -- correo@ejemplo.com');

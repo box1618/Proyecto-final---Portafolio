@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Panel para crear y editar los servicios del artista. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -10,12 +11,14 @@
   <script src="../js/theme.js"></script>
 </head>
 <body data-base="../">
+  <!-- Cabecera del panel de artista. -->
   <header class="manager-header">
     <a class="brand" href="manage-commissions.html" data-session-home>Artfolio <span>Studio</span></a>
     <nav class="dashboard-nav" aria-label="Panel de artista" data-artist-nav="services" hidden></nav>
     <div class="session-nav" data-session-nav role="navigation" aria-label="Sesión"></div>
   </header>
 
+  <!-- Editor por pasos y lista de servicios. -->
   <main class="manager">
     <header class="manager-intro">
       <p class="eyebrow">PANEL DE ARTISTA</p>
@@ -24,6 +27,7 @@
     </header>
 
     <div class="manager-layout">
+      <!-- Formulario por pasos: ficha, paquetes y visibilidad. -->
       <section class="editor-card service-editor" aria-labelledby="editor-title">
         <div class="card-heading">
           <div>
@@ -33,12 +37,14 @@
           <button id="cancel-edit-button" class="secondary-button" type="button" hidden>Cancelar edición</button>
         </div>
 
+        <!-- Indicador de los tres pasos del editor. -->
         <ol class="editor-steps" aria-label="Pasos del servicio">
           <li><button type="button" data-editor-step="0" aria-current="step"><span>1</span> Ficha</button></li>
           <li><button type="button" data-editor-step="1"><span>2</span> Paquetes</button></li>
           <li><button type="button" data-editor-step="2"><span>3</span> Visibilidad</button></li>
         </ol>
 
+        <!-- Campos del servicio, paquetes y publicación. -->
         <form id="service-form" novalidate>
           <input id="service-id" type="hidden">
           <fieldset class="editor-step">
@@ -122,6 +128,7 @@
         </form>
       </section>
 
+      <!-- Lista de servicios existentes y botón para crear otro. -->
       <aside class="list-card" aria-labelledby="list-title">
         <p class="eyebrow">CATÁLOGO</p>
         <div class="service-list-heading">
