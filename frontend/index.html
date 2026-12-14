@@ -9,12 +9,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/theme.js"></script>
-  <script>
-    // Sin un artista en la URL, la página redirige al inicio o al listado de comisiones.
-    if (!new URLSearchParams(location.search).get("id")) {
-      location.replace(location.hash === "#commission-list" ? "pages/home.html#works" : "pages/home.html");
-    }
-  </script>
+  <script src="js/profile-redirect.js"></script>
 </head>
 <body data-base="">
   <!-- Barra superior con navegación pública y sesión. -->

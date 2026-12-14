@@ -1,18 +1,18 @@
 // Servidor aislado que prepara datos y arranca API y frontend para Playwright.
-const apiPort = Number(process.env.E2E_API_PORT || 3000);
 const frontendPort = Number(process.env.E2E_FRONTEND_PORT || 5500);
 
 process.env.JWT_SECRET = "e2e-test-secret-with-at-least-32-characters";
-process.env.PORT = String(apiPort);
-process.env.ALLOW_ORIGIN = `http://127.0.0.1:${frontendPort},http://localhost:${frontendPort}`;
+// Se prueba el mismo origen y la misma política de contenido que en producción.
+process.env.NODE_ENV = "production";
+process.env.PORT = String(frontendPort);
+process.env.SERVE_FRONTEND = "true";
+process.env.FRONTEND_API_BASE_URL = "/api";
 process.env.MEDIA_STORAGE = "mongo";
 process.env.CLOUDINARY_CLOUD_NAME = "";
 process.env.CLOUDINARY_API_KEY = "";
 process.env.CLOUDINARY_API_SECRET = "";
 
 const bcrypt = require("bcrypt");
-const express = require("express");
-const path = require("node:path");
 const mongoose = require("mongoose");
 const app = require("../dist/app").default;
 const { UserModel } = require("../dist/models/User");
@@ -123,19 +123,7 @@ async function start() {
     }
   });
 
-  const apiServer = app.listen(apiPort);
-  await listen(apiServer, "API E2E");
-
-  const frontend = express();
-  frontend.get("/js/config.js", (_req, res) => {
-    res.type("application/javascript").send(
-      `window.ARTFOLIO_CONFIG = { apiBaseUrl: "http://localhost:${apiPort}/api" };`
-    );
-  });
-  frontend.use("/images", express.static(path.resolve(__dirname, "../../images")));
-  frontend.use(express.static(path.resolve(__dirname, "../../frontend")));
-  const frontendServer = frontend.listen(frontendPort);
-  await listen(frontendServer, "Frontend E2E");
+  await listen(app.listen(frontendPort), "Artfolio E2E");
 }
 
 // Cierra los servidores y la conexión a MongoDB en orden inverso.

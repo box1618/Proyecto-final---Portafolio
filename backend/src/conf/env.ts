@@ -9,6 +9,8 @@ let envLoaded = false;
 export function loadEnv(): void {
   if (envLoaded) return;
   envLoaded = true;
+  // En producción la configuración llega del proveedor, no de un archivo local.
+  if (process.env.NODE_ENV === 'production') return;
   dotenv.config({ path: path.resolve(__dirname, '../../src/.env') });
 }
 
@@ -56,6 +58,38 @@ export function getTrustedProxyHops(): number {
     throw new Error('TRUST_PROXY_HOPS debe ser un número entero no negativo.');
   }
   return hops;
+}
+
+// Indica si este proceso debe publicar también el frontend estático.
+// En producción se activa por defecto; SERVE_FRONTEND permite forzarlo o desactivarlo.
+export function shouldServeFrontend(): boolean {
+  const flag = process.env.SERVE_FRONTEND?.trim().toLowerCase();
+  if (flag === 'true') return true;
+  if (flag === 'false') return false;
+  if (flag) throw new Error('SERVE_FRONTEND debe ser true o false.');
+  return process.env.NODE_ENV === 'production';
+}
+
+// Devuelve la URL que el navegador usa para llamar al API.
+// `/api` funciona con el frontend y el API servidos desde el mismo origen.
+export function getFrontendApiBaseUrl(): string {
+  const configured = process.env.FRONTEND_API_BASE_URL?.trim();
+  if (!configured) return '/api';
+  if (configured === '/api') return configured;
+  if (!URL.canParse(configured)) {
+    throw new Error('FRONTEND_API_BASE_URL debe ser /api o una URL HTTP(S) válida.');
+  }
+  const api = new URL(configured);
+  if (!['http:', 'https:'].includes(api.protocol)) {
+    throw new Error('FRONTEND_API_BASE_URL debe usar HTTP o HTTPS.');
+  }
+  if (api.username || api.password || api.search || api.hash) {
+    throw new Error('FRONTEND_API_BASE_URL no puede incluir credenciales, query ni fragmento.');
+  }
+  if (process.env.NODE_ENV === 'production' && api.protocol !== 'https:') {
+    throw new Error('FRONTEND_API_BASE_URL debe usar HTTPS en producción.');
+  }
+  return configured;
 }
 
 // Devuelve el coste de bcrypt; solo acepta valores entre 10 y 15 y usa 10 por defecto.

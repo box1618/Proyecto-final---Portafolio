@@ -33,7 +33,7 @@ index.html (catálogo)
 Proyecto-final---Portafolio/
 ├── backend/
 │   ├── src/
-│   │   ├── app.ts                 # Configura Express, CORS, rutas y errores
+│   │   ├── app.ts                 # API, estáticos, CORS y cabeceras de seguridad
 │   │   ├── server.ts              # Carga el entorno, conecta MongoDB y escucha
 │   │   ├── conf/
 │   │   │   ├── dbConnection.ts    # Conexión a MongoDB
@@ -96,6 +96,8 @@ Proyecto-final---Portafolio/
 │   └── e2e/
 │       └── auth-and-commission.spec.js
 ├── images/                        # Recursos estáticos
+├── render.yaml                    # Blueprint de Render (servicio único)
+├── railway.json                   # Configuración de despliegue en Railway
 └── .github/workflows/ci.yml       # Compilación, auditoría y pruebas
 ```
 
@@ -113,6 +115,8 @@ Navegador
 ```
 
 El frontend nunca habla con MongoDB. Solo conoce la API: `frontend/js/api.js` centraliza el token, las peticiones `fetch`, los errores y los formatos de precio y fecha.
+
+En producción, `app.ts` publica también `frontend/` e `images/` desde el mismo proceso, así que el navegador usa `/api` en el mismo origen y no necesita CORS. En desarrollo se mantienen dos procesos separados para recargar el frontend sin reiniciar el API.
 
 ---
 
@@ -264,12 +268,15 @@ cp backend/src/.env.example backend/src/.env
 
 | Variable | Obligatoria | Descripción |
 | :--- | :---: | :--- |
-| `PORT` | No | Puerto del API. Por defecto `3000`. |
+| `NODE_ENV` | No | `development` por defecto. En producción usa `production`; activa el frontend integrado y deja de leer `backend/src/.env`. |
+| `PORT` | No | Puerto del proceso (API y frontend integrado). Por defecto `3000`. |
+| `SERVE_FRONTEND` | No | `true` o `false`. En producción se activa automáticamente; permite forzarlo o desactivarlo. |
+| `FRONTEND_API_BASE_URL` | No | URL que recibe el navegador. `/api` por defecto y recomendado con el frontend integrado. Si usas otro dominio, debe ser HTTPS. |
 | `MONGO_URI` | Sí | Cadena de conexión de MongoDB. |
 | `JWT_SECRET` | Sí | Secreto aleatorio de 32 caracteres o más. |
-| `BCRYPT_SALT_ROUNDS` | No | Rondas de bcrypt. Por defecto `10`. |
-| `ALLOW_ORIGIN` | No | Orígenes permitidos por CORS, separados por coma. |
-| `TRUST_PROXY_HOPS` | No | Número fijo de proxies de confianza entre el cliente y el API, por defecto `0`. Si se configura, el backend debe estar accesible solo desde ese proxy. |
+| `BCRYPT_SALT_ROUNDS` | No | Rondas de bcrypt. Por defecto `10`; en producción se recomienda `12`. |
+| `ALLOW_ORIGIN` | No | Orígenes permitidos por CORS, separados por coma. No hace falta si el frontend y el API comparten dominio. |
+| `TRUST_PROXY_HOPS` | No | Número fijo de proxies de confianza entre el cliente y el API, por defecto `0`. En Render o Railway usa `1`. |
 | `MEDIA_STORAGE` | No | `mongo` por defecto. `cloudinary` es una alternativa optativa. |
 | `CLOUDINARY_CLOUD_NAME` | No | Solo para el proveedor opcional o archivos anteriores de Cloudinary. |
 | `CLOUDINARY_API_KEY` | No | API key de Cloudinary. |
@@ -279,7 +286,9 @@ cp backend/src/.env.example backend/src/.env
 | `PASSWORD_RESET_FROM` | Para recuperación | Remitente autorizado por tu servidor SMTP o por el dominio verificado en Resend. |
 | `PUBLIC_FRONTEND_URL` | Para recuperación | URL base pública del frontend. HTTPS en producción. |
 
-En producción se bloquea CORS por defecto; si el frontend y el API viven en dominios distintos, configura `ALLOW_ORIGIN` con el origen del frontend. MongoDB almacena las nuevas imágenes junto con los datos de la aplicación; incluye sus colecciones en las copias de seguridad y considera su espacio al dimensionar la base.
+En producción se bloquea CORS por defecto; si el frontend y el API viven en dominios distintos, configura `ALLOW_ORIGIN` con el origen del frontend. Con el servicio único de `render.yaml` o `railway.json` ambos comparten dominio y no necesitas esa variable. MongoDB almacena las nuevas imágenes junto con los datos de la aplicación; incluye sus colecciones en las copias de seguridad y considera su espacio al dimensionar la base.
+
+En producción, `NODE_ENV=production` hace que el proceso lea únicamente las variables del proveedor y no un archivo `.env` local. Así los secretos se configuran en el panel de Render o Railway y nunca se copian al repositorio.
 
 Para recuperar la contraseña, configura `PUBLIC_FRONTEND_URL` con la dirección donde el usuario puede abrir la página, `PASSWORD_RESET_FROM` y uno de los dos proveedores. En desarrollo puedes usar un buzón SMTP local (por ejemplo, `SMTP_URL=smtp://127.0.0.1:1025`). En producción el remitente y el servidor deben estar autorizados y el frontend debe usar HTTPS. Los enlaces vencen a los 30 minutos.
 
@@ -321,20 +330,87 @@ npm run frontend
 
 Abre `http://localhost:5500`. El API queda en `http://localhost:3000`. Si cambias el puerto del API, arranca el frontend con `FRONTEND_API_BASE_URL=http://localhost:3100/api npm run frontend`.
 
+Para probar el modo de producción en un solo proceso:
+
+```bash
+npm run build
+NODE_ENV=production \
+MONGO_URI="mongodb://127.0.0.1:27017/artfolio" \
+JWT_SECRET="$(openssl rand -hex 32)" \
+npm start
+```
+
+Abre `http://localhost:3000`. En este modo `npm start` publica el API, el frontend y las imágenes juntos; no ejecutes `npm run frontend` en paralelo.
+
 ### 7. Crear la cuenta de artista
 
 En el registro elige **Soy artista** (o abre `pages/register.html?tipo=artista`). La cuenta se guarda con rol `artist`, se inicia sesión automáticamente y se abre el panel de artista. Una cuenta `admin` solo se puede crear cambiando el `role` directamente en MongoDB.
 
 El catálogo solo publica servicios asignados a una cuenta de artista o administrador. Registrarse como artista no cambia el dueño de ningún servicio.
 
-### Despliegue y actualización de una instalación existente
+### Despliegue en producción
 
-1. **Credencial histórica:** el repositorio público conserva una URI antigua con credenciales en `1e8c7d7`. Revoca esa credencial en Atlas y configura una nueva en el gestor de secretos del entorno. Borrar el archivo actual o cambiar el historial no sustituye la rotación. La CI bloquea nuevos archivos `.env` versionados.
-2. **Servicios anteriores:** haz copia de seguridad de la base. `npm run migrate:service-owners -- correo-del-artista` inventaría los servicios sin dueño; repite con `--apply` solo si ese artista es el destinatario correcto. El comando no cambia propietarios existentes. Los servicios sin dueño quedan ocultos hasta asignarlos; las comisiones existentes conservan su artista.
+El proyecto se publica como **un único servicio Node**: `npm start` arranca el API y publica el frontend en el mismo puerto. `render.yaml` y `railway.json` ya definen la compilación, el arranque y el health check, así que no hace falta crear un servicio aparte para el frontend ni configurar un proxy manual.
+
+#### 1. Preparar MongoDB Atlas
+
+1. Crea un clúster gratuito **M0** en [MongoDB Atlas](https://www.mongodb.com/atlas).
+2. En **Database Access** crea un usuario exclusivo con el rol `readWrite` sobre `artfolio`.
+3. En **Network Access** autoriza las IP o rangos de salida del servicio. En Render se consultan en **Connect → Outbound**. Si el primer arranque falla mientras configuras el acceso, vuelve a desplegar tras autorizar los rangos.
+4. Copia la cadena de conexión `mongodb+srv://.../artfolio?retryWrites=true&w=majority` y guárdala como `MONGO_URI`.
+
+No reutilices la credencial histórica que aparece en `1e8c7d7`. Revócala en Atlas y usa una nueva; borrar el archivo o reescribir el historial no sustituye la rotación. La CI bloquea nuevos archivos `.env` versionados.
+
+#### 2. Desplegar en Render (recomendado)
+
+1. Integra los cambios en `main` mediante un PR desde `develop`. Render espera a que pasen los checks para los despliegues automáticos.
+2. En Render elige **New → Blueprint** y selecciona este repositorio.
+3. Render leerá `render.yaml` y creará el servicio web `artfolio` con `npm ci --include=dev && npm run build` y `npm start`.
+4. Introduce `MONGO_URI` en el panel. Render genera `JWT_SECRET` automáticamente.
+5. Confirma el despliegue y espera a que `/api/ready` compruebe la conexión con Atlas.
+
+El plan gratuito de Render suspende el servicio tras un periodo de inactividad; la primera visita puede tardar unos segundos en despertarlo.
+
+#### 3. Desplegar en Railway
+
+1. En Railway elige **New Project → Deploy from GitHub** y selecciona el repositorio.
+2. Selecciona `main` y activa **Wait for CI**. Railway detecta Node.js y aplica `railway.json`.
+3. En **Variables** define, como mínimo:
+
+| Variable | Valor |
+| :--- | :--- |
+| `NODE_ENV` | `production` |
+| `SERVE_FRONTEND` | `true` |
+| `TRUST_PROXY_HOPS` | `1` |
+| `BCRYPT_SALT_ROUNDS` | `12` |
+| `MEDIA_STORAGE` | `mongo` |
+| `MONGO_URI` | Cadena de Atlas. |
+| `JWT_SECRET` | Genera un secreto con `openssl rand -hex 32` y guárdalo en Railway. |
+
+4. Genera un dominio público en **Settings → Networking** y abre la URL.
+
+#### 4. Verificar el despliegue
+
+```bash
+curl -fsS https://TU-DOMINIO/api/health
+curl -fsS https://TU-DOMINIO/api/ready
+curl -fsS https://TU-DOMINIO/ | grep -q "Artfolio"
+```
+
+Después prueba el flujo real: registra una cuenta de artista, publica un servicio con una imagen, registra una cuenta de cliente y envía una solicitud. Comprueba que la imagen se ve y que la comisión aparece en ambos paneles. La CI ejecuta un **Smoke test de producción** en cada push: compila, arranca el proceso único y verifica `/api/health`, `/api/ready`, la portada y `/js/config.js`.
+
+#### 5. Actualizar una instalación existente
+
+1. Haz una copia de seguridad de MongoDB antes de cambiar la versión.
+2. **Servicios anteriores:** `npm run migrate:service-owners -- correo-del-artista` inventaría los servicios sin dueño; repite con `--apply` solo si ese artista es el destinatario correcto. El comando no cambia propietarios existentes. Los servicios sin dueño quedan ocultos hasta asignarlos; las comisiones existentes conservan su artista.
 3. **Imágenes anteriores:** si instalaste Artfolio con Cloudinary y tienes entregas o referencias públicas, `npm run migrate:commission-media` las inventaría. Repite con `--apply` durante una ventana sin escrituras para convertirlas a Cloudinary autenticado, invalidar la caché pública y actualizar MongoDB sin cambiar mensajes o fechas. Conserva las credenciales de esa cuenta para abrir los archivos ya migrados; las nuevas subidas no las requieren. Revisa manualmente los enlaces de otras cuentas. Los archivos ya descargados no se pueden revocar.
-4. **Configuración:** ejecuta el backend con `NODE_ENV=production` y `npm run build && npm start`. Sirve el frontend con `NODE_ENV=production npm run frontend` y un proxy que enrute `/api` al backend, o configura `FRONTEND_API_BASE_URL=https://api.ejemplo.com/api`. En alojamiento de archivos estáticos sirve `frontend/` y monta `images/` bajo `/images`; configura el mismo proxy `/api`. Usa `/api/health` para comprobar el proceso y `/api/ready` para comprobar MongoDB.
-5. **Verificación externa:** prueba una subida en la instalación final para confirmar sus límites de tamaño y conexión a MongoDB. Las pruebas automáticas suben imágenes reales sin Cloudinary y envían un correo a un servidor SMTP local. En producción configura SMTP o Resend y verifica la entrega a una cuenta real.
-6. **GitHub:** los cambios ya están integrados en `develop` y `main`, y el check `validate` pasó en ambas ramas. Falta que un administrador exija PR y el check `validate` para `main` y `develop`, bloquee borrados y force-push, y active la protección contra secretos si está disponible. Para publicar, usa la configuración del paso 4 y verifica `/api/ready` en el entorno final.
+4. Despliega el nuevo commit. Las migraciones se ejecutan una sola vez y no forman parte del arranque automático.
+
+#### 6. Correo y protección de GitHub
+
+El despliegue funciona sin correo, pero la recuperación de contraseña queda inactiva. Para activarla, configura `PUBLIC_FRONTEND_URL` con la URL HTTPS final, `PASSWORD_RESET_FROM` y `RESEND_API_KEY` (o `SMTP_URL`). Verifica la entrega a una cuenta real antes de anunciar el servicio.
+
+Un administrador puede exigir PR y el check `validate` para `main` y `develop`, bloquear borrados y force-push, y activar la protección contra secretos si está disponible.
 
 ### Scripts disponibles
 
@@ -342,7 +418,7 @@ El catálogo solo publica servicios asignados a una cuenta de artista o administ
 | :--- | :--- |
 | `npm run dev` | Inicia el API con `ts-node`. |
 | `npm run build` | Compila TypeScript a `backend/dist/`. |
-| `npm start` | Ejecuta la versión compilada. |
+| `npm start` | Ejecuta la versión compilada; en producción publica API y frontend en el mismo puerto. |
 | `npm run frontend` | Sirve el frontend en `http://localhost:5500`. |
 | `npm run seed:services -- correo` | Crea los servicios de ejemplo para ese artista. |
 | `npm run migrate:service-owners -- correo [--apply]` | Detecta o asigna servicios antiguos sin dueño. |
@@ -407,12 +483,12 @@ El JWT se envía como `Authorization: Bearer <token>`. Dura siete días; el camb
 - **Roles:** `requireRole` decide qué rol puede ejecutar cada ruta.
 - **Autorización por dueño:** las comisiones y los perfiles se filtran por `clientId`, `artistId` o `userId`. Conocer un `id` no da acceso.
 - **Rate limiting:** 10 intentos por 15 minutos en registro y login.
-- **Cabeceras:** `helmet()`.
-- **CORS:** restringido a los orígenes de `ALLOW_ORIGIN` cuando se configura.
+- **Cabeceras:** `helmet()` con una política de contenido (CSP) compatible con el frontend, Font Awesome y Google Fonts.
+- **CORS:** restringido a los orígenes de `ALLOW_ORIGIN` cuando se configura. En el servicio único no hace falta porque el navegador usa el mismo origen.
 - **Cuerpo JSON:** máximo 32 KB.
 - **Subidas:** máximo 5 MB por archivo; un archivo por petición para avatar o banner y hasta seis para imágenes de servicio.
 - **Medios privados:** las referencias y entregas nuevas se guardan como privadas en MongoDB y se abren con enlaces firmados de 15 minutos para usuarios autorizados. Si un enlace vence, se renueva al recargar el panel. Las imágenes de perfiles y galerías siguen siendo públicas.
-- **Secretos:** usa `backend/src/.env.example` como plantilla y no versiones archivos rellenados.
+- **Secretos:** en desarrollo usa `backend/src/.env.example` como plantilla; en producción configúralos en el panel del proveedor. `NODE_ENV=production` no lee `backend/src/.env`.
 
 ---
 
@@ -444,7 +520,7 @@ E2E_MONGO_URI="mongodb://127.0.0.1:27017/artfolio_e2e" npm run test:e2e
 GitHub Actions (`.github/workflows/ci.yml`) ejecuta en cada push a `main` o `develop` y en cada pull request:
 
 ```text
-npm ci → npm run build → npm audit --audit-level=high → npm run test:coverage → npm run test:e2e
+npm ci → npm run build → smoke test de producción → npm audit --audit-level=high → npm run test:coverage → npm run test:e2e
 ```
 
 ---
